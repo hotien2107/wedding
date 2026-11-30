@@ -1,17 +1,18 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { SlideEffectType, SlideItem, SlideshowConfig } from '@/types/wedding';
 import { soundEngine } from '@/lib/sound';
+import { useGuest } from '@/context/GuestContext';
 import { SmartWeddingImage } from '@/components/common/SmartWeddingImage';
-import { Wand2 } from 'lucide-react';
+import { Wand2, Music, VolumeX } from 'lucide-react';
 
 interface WeddingSlideshowPlayerProps {
   config: SlideshowConfig;
   compact?: boolean;
   /**
-   * Default false: Pure video-loop appearance on client (no buttons, no bars, no captions).
+   * Default false: Pure video-loop appearance on client with only the Music On/Off button.
    * Set true only inside /admin preview if effect switcher is needed.
    */
   editable?: boolean;
@@ -59,6 +60,7 @@ export function WeddingSlideshowPlayer({
   onEffectChange,
 }: WeddingSlideshowPlayerProps) {
   const prefersReducedMotion = useReducedMotion() ?? false;
+  const { isPlayingMusic, toggleMusic } = useGuest();
   const slides: SlideItem[] = config.slides || [];
 
   const [currentIndex, setCurrentIndex] = useState<number>(0);
@@ -67,57 +69,16 @@ export function WeddingSlideshowPlayer({
     config.effect || 'auto-mix'
   );
 
-  // Slideshow Background Music
-  const musicTrack = config.musicTrack || 'builtin:canon-in-d';
-  const isBuiltinTrack = musicTrack.startsWith('builtin:');
-  const volume = config.musicVolume ?? 0.75;
-
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-
   useEffect(() => {
     setActiveEffect(config.effect || 'auto-mix');
   }, [config.effect]);
 
-  const startSlideMusic = useCallback(() => {
-    if (config.musicEnabled === false || soundEngine.getMuted()) return;
-    if (isBuiltinTrack) {
-      if (audioRef.current) {
-        audioRef.current.pause();
-      }
-      soundEngine.startBackgroundMusic(musicTrack, volume);
-    } else if (audioRef.current) {
-      soundEngine.stopBackgroundMusic();
-      if (audioRef.current.src !== musicTrack) {
-        audioRef.current.src = musicTrack;
-      }
-      audioRef.current.volume = volume;
-      audioRef.current.loop = true;
-      audioRef.current.play().catch(() => {});
-    }
-  }, [config.musicEnabled, isBuiltinTrack, musicTrack, volume]);
-
-  // Auto-start background music when the slideshow mounts or on first user interaction
+  // Keep soundEngine track synced with slideshow config
   useEffect(() => {
-    if (config.musicEnabled === false) {
-      soundEngine.stopBackgroundMusic();
-      if (audioRef.current) audioRef.current.pause();
-      return;
+    if (config.musicTrack) {
+      soundEngine.setTrack(config.musicTrack, config.musicVolume);
     }
-
-    startSlideMusic();
-
-    const unlockOnGesture = () => {
-      startSlideMusic();
-    };
-    window.addEventListener('pointerdown', unlockOnGesture, { once: true });
-    return () => {
-      window.removeEventListener('pointerdown', unlockOnGesture);
-      soundEngine.stopBackgroundMusic();
-      if (audioRef.current) {
-        audioRef.current.pause();
-      }
-    };
-  }, [config.musicEnabled, startSlideMusic]);
+  }, [config.musicTrack, config.musicVolume]);
 
   useEffect(() => {
     if (currentIndex >= slides.length && slides.length > 0) {
@@ -306,9 +267,6 @@ export function WeddingSlideshowPlayer({
 
   return (
     <div className="relative overflow-hidden rounded-3xl border-2 border-[#D4AF6A]/75 bg-[#14100E] text-white shadow-[0_28px_80px_rgba(25,21,18,0.45)] select-none">
-      {/* Hidden HTML5 Audio element for custom uploaded MP3/M4A wedding tracks */}
-      <audio ref={audioRef} preload="none" className="hidden" />
-
       {/* Hidden Preloader for Next & Previous Slides so transitions never wait on network download */}
       {slides.length > 1 && (
         <div
@@ -349,13 +307,60 @@ export function WeddingSlideshowPlayer({
       )}
 
       {/* =====================================================================
-          PURE VIDEO-STYLE CINEMA STAGE (No buttons, no photo titles, pure motion)
+          VIDEO-STYLE CINEMA STAGE WITH FLOATING MUSIC ON/OFF BUTTON
          ===================================================================== */}
       <div
         className={`relative w-full overflow-hidden perspective-1000 ${
           compact ? 'h-[400px] sm:h-[480px]' : 'h-[460px] sm:h-[580px] md:h-[640px]'
         }`}
       >
+        {/* FLOATING MUSIC ON/OFF BUTTON RIGHT ON THE SLIDE */}
+        <div className="absolute right-4 top-4 z-40">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              toggleMusic();
+            }}
+            aria-label={isPlayingMusic ? 'Tắt nhạc nền Slide' : 'Bật nhạc nền Slide'}
+            aria-pressed={isPlayingMusic}
+            className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold shadow-lg backdrop-blur-md transition-all duration-300 ${
+              isPlayingMusic
+                ? 'border-[#F5D796] bg-[#191512]/80 text-[#F5D796] hover:bg-[#191512]'
+                : 'border-white/30 bg-black/55 text-white/90 hover:border-[#F5D796] hover:text-[#F5D796]'
+            }`}
+          >
+            {isPlayingMusic ? (
+              <>
+                <span className="flex items-end gap-[2.5px] h-3.5" aria-hidden="true">
+                  <motion.span
+                    animate={{ height: ['35%', '100%', '40%'] }}
+                    transition={{ duration: 0.55, repeat: Infinity }}
+                    className="w-[2.5px] rounded-full bg-[#F5D796]"
+                  />
+                  <motion.span
+                    animate={{ height: ['100%', '35%', '90%'] }}
+                    transition={{ duration: 0.45, repeat: Infinity }}
+                    className="w-[2.5px] rounded-full bg-[#F5D796]"
+                  />
+                  <motion.span
+                    animate={{ height: ['45%', '95%', '30%'] }}
+                    transition={{ duration: 0.65, repeat: Infinity }}
+                    className="w-[2.5px] rounded-full bg-[#F5D796]"
+                  />
+                </span>
+                <span>Tắt nhạc</span>
+              </>
+            ) : (
+              <>
+                <VolumeX className="h-3.5 w-3.5 text-[#F5D796]" aria-hidden="true" />
+                <Music className="h-3.5 w-3.5 text-[#F5D796] -ml-1" aria-hidden="true" />
+                <span>Bật nhạc</span>
+              </>
+            )}
+          </button>
+        </div>
+
         {/* LAYER 1: CONTINUOUSLY MOVING BLURRED BACKGROUND PHOTO (Counter-parallax) */}
         <AnimatePresence initial={false} mode="sync">
           <motion.div

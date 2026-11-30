@@ -120,6 +120,8 @@ export function AdminDashboardView() {
     addPhotosBatch,
     deletePhoto,
     pageViews,
+    isPlayingMusic,
+    toggleMusic,
   } = useGuest();
 
   // Password Gate State (persisted in sessionStorage so admin never gets kicked out on reload)
@@ -244,6 +246,15 @@ export function AdminDashboardView() {
   const [customMusicTitleInput, setCustomMusicTitleInput] = useState<string>(
     slideshow.musicTitle || ''
   );
+
+  useEffect(() => {
+    if (slideshow.musicTrack && !slideshow.musicTrack.startsWith('builtin:')) {
+      setCustomMusicUrlInput(slideshow.musicTrack);
+    }
+    if (slideshow.musicTitle) {
+      setCustomMusicTitleInput(slideshow.musicTitle);
+    }
+  }, [slideshow.musicTrack, slideshow.musicTitle]);
 
   const handleUploadSlideMusicFile = async (
     e: React.ChangeEvent<HTMLInputElement>
@@ -1333,10 +1344,164 @@ export function AdminDashboardView() {
             </div>
           )}
 
-          {/* TAB 2B: TẠO & UPLOAD SLIDE ẢNH CƯỚI (CHỌN TỪ ALBUM + UPLOAD RIÊNG + HIỆU ỨNG) */}
+          {/* TAB 2B: TẠO & UPLOAD SLIDE ẢNH CƯỚI (NHẠC NỀN + CHỌN TỪ ALBUM + UPLOAD RIÊNG + HIỆU ỨNG) */}
           {activeTab === 'slideshow' && (
             <div className="space-y-6">
-              {/* 1. Live Preview of Animated Wedding Slideshow */}
+              {/* 1. Ô NHẬP FILE NHẠC NỀN CHO SLIDE & TOÀN TRANG (ĐẶT Ở ĐẦU TAB ĐỂ DỄ THAO TÁC) */}
+              <div className="rounded-2xl border-2 border-[#D4AF6A] bg-[#FFFDF9] p-6 shadow-sm">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#D9CDB8]/60 pb-4">
+                  <div className="flex items-start gap-3">
+                    <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#D4AF6A]/25 text-[#9E7B3B]">
+                      <Music className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <h2 className="heading-card text-xl font-semibold text-[#3A322A]">
+                        Ô Nhập File Nhạc Nền Slide &amp; Thiệp Cưới
+                      </h2>
+                      <p className="mt-0.5 text-xs sm:text-sm text-[#9A8C76]">
+                        Nhập đường dẫn file nhạc nền (<code>/photos/nhac-cuoi.mp3</code> hoặc link Google Drive file <code>.mp3</code>), hoặc chọn trực tiếp file nhạc từ máy tính của bạn.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={toggleMusic}
+                      className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold shadow-sm transition ${
+                        isPlayingMusic
+                          ? 'bg-[#C97B63] text-white'
+                          : 'bg-[#3A322A] text-white hover:bg-[#C97B63]'
+                      }`}
+                    >
+                      <Music className="h-4 w-4" />
+                      <span>{isPlayingMusic ? '🔊 Đang phát (Bấm để Tắt)' : '▶️ Nghe thử nhạc nền'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Main File Input & Path Form */}
+                <form onSubmit={handleSaveCustomMusicUrl} className="mt-5 space-y-4">
+                  <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                    {/* Direct File Upload Box */}
+                    <div className="lg:col-span-5 rounded-2xl border border-[#D4AF6A]/70 bg-[#FCF9F2] p-4 flex flex-col justify-between">
+                      <div>
+                        <label
+                          htmlFor="slide-music-file-upload"
+                          className="block text-xs font-bold uppercase tracking-wider text-[#9E7B3B]"
+                        >
+                          Cách 1: Chọn file nhạc (.mp3, .m4a, .wav) từ máy tính
+                        </label>
+                        <p className="mt-1 text-xs text-[#3A322A]/85">
+                          Hệ thống tự tải file vào <code>public/photos/music-...</code> và điền sẵn vào ô đường dẫn bên phải.
+                        </p>
+                      </div>
+                      <label className="mt-3 inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#3A322A] px-4 py-3 text-xs font-semibold text-white shadow-sm transition hover:bg-[#C97B63]">
+                        <UploadCloud className="h-4 w-4" />
+                        <span>Chọn file nhạc nền từ máy tính</span>
+                        <input
+                          id="slide-music-file-upload"
+                          type="file"
+                          accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac"
+                          onChange={(e) => void handleUploadSlideMusicFile(e)}
+                          className="sr-only"
+                        />
+                      </label>
+                    </div>
+
+                    {/* Music File Path / URL Text Input Box */}
+                    <div className="lg:col-span-7 rounded-2xl border border-[#D9CDB8] bg-[#F5F0E8]/60 p-4 space-y-3">
+                      <label
+                        htmlFor="slide-music-path-input"
+                        className="block text-xs font-bold uppercase tracking-wider text-[#3A322A]"
+                      >
+                        Cách 2: Ô nhập đường dẫn file nhạc nền (<code>/photos/ten-file.mp3</code> hoặc link Google Drive MP3) *
+                      </label>
+                      <input
+                        id="slide-music-path-input"
+                        type="text"
+                        placeholder="VD: /photos/nhac-cuoi.mp3 hoặc https://drive.google.com/file/d/.../view"
+                        value={customMusicUrlInput}
+                        onChange={(e) => setCustomMusicUrlInput(e.target.value)}
+                        className="w-full rounded-xl border border-[#D9CDB8] bg-white px-3.5 py-2.5 text-sm text-[#3A322A] focus:border-[#C97B63] focus:outline-none"
+                      />
+
+                      <div className="flex flex-col sm:flex-row gap-2.5">
+                        <input
+                          type="text"
+                          aria-label="Tên bài nhạc nền"
+                          placeholder="Tên bài nhạc (VD: Beautiful In White)"
+                          value={customMusicTitleInput}
+                          onChange={(e) => setCustomMusicTitleInput(e.target.value)}
+                          className="w-full rounded-xl border border-[#D9CDB8] bg-white px-3.5 py-2 text-xs sm:text-sm text-[#3A322A]"
+                        />
+                        <button
+                          type="submit"
+                          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#C97B63] px-5 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm transition hover:bg-[#3A322A]"
+                        >
+                          <Save className="h-4 w-4" />
+                          <span>Lưu file nhạc nền</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </form>
+
+                {/* Built-in Wedding Melodies Presets */}
+                <div className="mt-5 border-t border-[#D9CDB8]/60 pt-4">
+                  <span className="block text-xs font-semibold text-[#3A322A] mb-2.5">
+                    Hoặc chọn nhanh 1 trong 3 Giai điệu đám cưới có sẵn (khi chưa dùng file .mp3 riêng):
+                  </span>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    {BUILTIN_WEDDING_TRACKS.map((track) => {
+                      const isSelected =
+                        (slideshow.musicTrack || 'builtin:canon-in-d') === track.id;
+                      return (
+                        <button
+                          key={track.id}
+                          type="button"
+                          onClick={() =>
+                            updateSlideshow({
+                              ...slideshow,
+                              musicEnabled: true,
+                              musicTrack: track.id,
+                              musicTitle: track.title,
+                            })
+                          }
+                          className={`flex flex-col justify-between rounded-2xl border-2 p-3 text-left transition ${
+                            isSelected
+                              ? 'border-[#C97B63] bg-[#FDF8F5] shadow-sm'
+                              : 'border-[#D9CDB8] bg-white hover:bg-[#F5F0E8]/50'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#3A322A]">
+                              <Music className="h-3.5 w-3.5 text-[#C97B63]" />
+                              <span>{track.title}</span>
+                            </span>
+                            {isSelected && (
+                              <span className="rounded-full bg-[#C97B63] px-2 py-0.5 text-[10px] font-bold text-white">
+                                Đang dùng
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-1 text-[11px] text-[#9A8C76]">{track.description}</p>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <p className="mt-3 text-xs text-[#9A8C76]">
+                    Nhạc nền hiện tại đang áp dụng:{' '}
+                    <strong className="text-[#3A322A]">
+                      {slideshow.musicTitle || 'Canon in D – Piano & Strings Lãng Mạn'}
+                    </strong>{' '}
+                    (<code className="text-[#C97B63]">{slideshow.musicTrack || 'builtin:canon-in-d'}</code>)
+                  </p>
+                </div>
+              </div>
+
+              {/* 2. Live Preview of Animated Wedding Slideshow */}
               <div className="rounded-2xl border border-[#D9CDB8] bg-[#FFFDF9] p-5 sm:p-6 shadow-sm">
                 <div className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
@@ -1415,161 +1580,6 @@ export function AdminDashboardView() {
                     })
                   }
                 />
-              </div>
-
-              {/* 1B. CẤU HÌNH NHẠC NỀN SLIDE ẢNH CƯỚI (Giai điệu có sẵn + Upload file MP3/M4A) */}
-              <div className="rounded-2xl border border-[#D9CDB8] bg-[#FFFDF9] p-6 shadow-sm">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#D9CDB8]/60 pb-4">
-                  <div className="flex items-start gap-3">
-                    <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#D4AF6A]/20 text-[#9E7B3B]">
-                      <Music className="h-5 w-5" />
-                    </span>
-                    <div>
-                      <h3 className="heading-card text-lg font-semibold text-[#3A322A]">
-                        Nhạc Nền Cho Slide Ảnh Cưới
-                      </h3>
-                      <p className="mt-0.5 text-xs text-[#9A8C76]">
-                        Chọn giai điệu cưới lãng mạn có sẵn hoặc upload file nhạc <code>.mp3 / .m4a</code> của bạn lên React Server (<code>public/photos/music-...</code>).
-                      </p>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      updateSlideshow({
-                        ...slideshow,
-                        musicEnabled: slideshow.musicEnabled === false ? true : false,
-                      })
-                    }
-                    className={`inline-flex shrink-0 items-center gap-2 rounded-xl border px-4 py-2 text-xs font-semibold transition ${
-                      slideshow.musicEnabled !== false
-                        ? 'border-[#8A9A7B] bg-[#F4F7F2] text-[#3A322A]'
-                        : 'border-[#D9CDB8] bg-[#F5F0E8] text-[#9A8C76]'
-                    }`}
-                  >
-                    <Music className="h-3.5 w-3.5" />
-                    <span>
-                      {slideshow.musicEnabled !== false
-                        ? '✓ Nhạc nền Slide: Đang Bật'
-                        : 'Nhạc nền Slide: Đang Tắt'}
-                    </span>
-                  </button>
-                </div>
-
-                {/* A. Choose from 3 Built-in Wedding Melodies */}
-                <div className="mt-5">
-                  <span className="block text-xs font-semibold text-[#3A322A] mb-2.5">
-                    1. Chọn nhanh Giai Điệu Cưới Lãng Mạn Có Sẵn (Phát ngay không cần file ngoài):
-                  </span>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    {BUILTIN_WEDDING_TRACKS.map((track) => {
-                      const isSelected =
-                        (slideshow.musicTrack || 'builtin:canon-in-d') === track.id;
-                      return (
-                        <button
-                          key={track.id}
-                          type="button"
-                          onClick={() =>
-                            updateSlideshow({
-                              ...slideshow,
-                              musicEnabled: true,
-                              musicTrack: track.id,
-                              musicTitle: track.title,
-                            })
-                          }
-                          className={`flex flex-col justify-between rounded-2xl border-2 p-3.5 text-left transition ${
-                            isSelected
-                              ? 'border-[#C97B63] bg-[#FDF8F5] shadow-sm'
-                              : 'border-[#D9CDB8] bg-white hover:bg-[#F5F0E8]/50'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#3A322A]">
-                              <Music className="h-3.5 w-3.5 text-[#C97B63]" />
-                              <span>{track.title}</span>
-                            </span>
-                            {isSelected && (
-                              <span className="rounded-full bg-[#C97B63] px-2 py-0.5 text-[10px] font-bold text-white">
-                                Đang chọn
-                              </span>
-                            )}
-                          </div>
-                          <p className="mt-1.5 text-[11px] text-[#9A8C76]">
-                            {track.description}
-                          </p>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* B. Upload Custom MP3 / M4A File OR Paste Audio File Path */}
-                <div className="mt-5 grid grid-cols-1 gap-4 border-t border-[#D9CDB8]/60 pt-5 lg:grid-cols-12">
-                  <div className="lg:col-span-5 rounded-2xl border border-[#D4AF6A]/60 bg-[#FCF9F2] p-4 flex flex-col justify-between">
-                    <div>
-                      <span className="text-xs font-bold uppercase tracking-wider text-[#9E7B3B]">
-                        2. Upload Bài Hát Cưới Từ Máy Tính (.MP3 / .M4A)
-                      </span>
-                      <p className="mt-1 text-xs text-[#3A322A]/85">
-                        Chọn file nhạc nền từ máy tính, React server sẽ lưu vào <code>public/photos/music-...mp3</code> và gắn làm nhạc nền cho Slide.
-                      </p>
-                    </div>
-                    <label className="mt-3 inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#3A322A] px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#C97B63]">
-                      <UploadCloud className="h-4 w-4" />
-                      <span>Chọn file nhạc (.mp3, .m4a, .wav) từ máy</span>
-                      <input
-                        type="file"
-                        accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac"
-                        onChange={(e) => void handleUploadSlideMusicFile(e)}
-                        className="sr-only"
-                      />
-                    </label>
-                  </div>
-
-                  <form
-                    onSubmit={handleSaveCustomMusicUrl}
-                    className="lg:col-span-7 rounded-2xl border border-[#D9CDB8] bg-[#F5F0E8]/50 p-4 space-y-3"
-                  >
-                    <span className="block text-xs font-semibold text-[#3A322A]">
-                      Hoặc nhập đường dẫn file nhạc nền trong project (VD: <code>/photos/nhac-cuoi.mp3</code>)
-                    </span>
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
-                      <div className="sm:col-span-6">
-                        <input
-                          type="text"
-                          placeholder="/photos/music-beautiful-in-white.mp3"
-                          value={customMusicUrlInput}
-                          onChange={(e) => setCustomMusicUrlInput(e.target.value)}
-                          className="w-full rounded-xl border border-[#D9CDB8] bg-white px-3 py-2 text-xs text-[#3A322A]"
-                        />
-                      </div>
-                      <div className="sm:col-span-6 flex gap-2">
-                        <input
-                          type="text"
-                          placeholder="Tên bài hát hiển thị (VD: Beautiful In White)"
-                          value={customMusicTitleInput}
-                          onChange={(e) => setCustomMusicTitleInput(e.target.value)}
-                          className="w-full rounded-xl border border-[#D9CDB8] bg-white px-3 py-2 text-xs text-[#3A322A]"
-                        />
-                        <button
-                          type="submit"
-                          className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#C97B63] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#3A322A]"
-                        >
-                          <Save className="h-3.5 w-3.5" />
-                          <span>Lưu nhạc</span>
-                        </button>
-                      </div>
-                    </div>
-                    <p className="text-[11px] text-[#9A8C76]">
-                      Bài nhạc đang gắn với Slide:{' '}
-                      <strong className="text-[#3A322A]">
-                        {slideshow.musicTitle || 'Canon in D – Piano & Strings Lãng Mạn'}
-                      </strong>{' '}
-                      (<code>{slideshow.musicTrack || 'builtin:canon-in-d'}</code>)
-                    </p>
-                  </form>
-                </div>
               </div>
 
               {/* 2. Builder Panel: Choose from Existing Album Photos OR Upload Dedicated Slide Photos */}

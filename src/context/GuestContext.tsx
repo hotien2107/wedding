@@ -142,6 +142,11 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
       // ignore storage errors
     }
 
+    // Subscribe to soundEngine state changes so FloatingMusicPlayer & Slideshow stay 100% in sync
+    const unsubscribeSound = soundEngine.subscribe((playing) => {
+      setIsPlayingMusic(playing);
+    });
+
     // Fetch live `data/photosConfig.json` and `public/photos/` file list from the React/Next.js server
     fetch('/api/photos', { cache: 'no-store' })
       .then((res) => res.json())
@@ -155,6 +160,12 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
           }
           if (data.config.slideshow) {
             setSlideshow(data.config.slideshow);
+            if (data.config.slideshow.musicTrack) {
+              soundEngine.setTrack(
+                data.config.slideshow.musicTrack,
+                data.config.slideshow.musicVolume
+              );
+            }
           }
           if (data.config.updatedAt) {
             setServerSavedAt(data.config.updatedAt);
@@ -167,6 +178,10 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
       .catch(() => {
         // Fallback to bundled defaults if offline
       });
+
+    return () => {
+      unsubscribeSound();
+    };
   }, []);
 
   const persistStore = useCallback(
@@ -298,6 +313,9 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
   // Update slideshow configuration and persist to Next.js server JSON
   const updateSlideshow = (nextSlideshow: SlideshowConfig) => {
     setSlideshow(nextSlideshow);
+    if (nextSlideshow.musicTrack) {
+      soundEngine.setTrack(nextSlideshow.musicTrack, nextSlideshow.musicVolume);
+    }
     persistStore({ slideshow: nextSlideshow });
     void savePhotosConfigToServer(gatePhotos, photos, nextSlideshow);
   };
@@ -446,13 +464,16 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
   };
 
   const toggleMusic = () => {
-    if (isPlayingMusic) {
+    if (soundEngine.getIsPlaying()) {
       soundEngine.stopBackgroundMusic();
       setIsPlayingMusic(false);
     } else {
-      soundEngine.startBackgroundMusic();
-      setIsPlayingMusic(true);
       setIsSoundMuted(false);
+      soundEngine.setMuted(false);
+      void soundEngine.startBackgroundMusic(
+        slideshow.musicTrack || 'builtin:canon-in-d',
+        slideshow.musicVolume
+      );
     }
   };
 
