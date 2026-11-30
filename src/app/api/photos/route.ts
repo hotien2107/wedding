@@ -2,12 +2,24 @@ import { NextRequest, NextResponse } from 'next/server';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { PhotosServerConfig } from '@/types/wedding';
-import defaultPhotosConfig from '@/data/photosConfig.json';
+import { INITIAL_GATE_PHOTOS, INITIAL_PHOTOS, INITIAL_SLIDESHOW } from '@/data/weddingData';
 
-const CONFIG_FILE_PATH = path.join(process.cwd(), 'src', 'data', 'photosConfig.json');
+const CONFIG_FILE_PATH = path.join(process.cwd(), 'data', 'photosConfig.json');
 const PUBLIC_PHOTOS_DIR = path.join(process.cwd(), 'public', 'photos');
 
-const IMAGE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.avif', '.gif']);
+const IMAGE_EXTENSIONS = new Set([
+  '.jpg',
+  '.jpeg',
+  '.png',
+  '.webp',
+  '.avif',
+  '.gif',
+  '.mp3',
+  '.m4a',
+  '.wav',
+  '.ogg',
+  '.aac',
+]);
 
 async function ensureDirectories() {
   await fs.mkdir(path.dirname(CONFIG_FILE_PATH), { recursive: true });
@@ -41,9 +53,18 @@ async function scanPublicPhotosDir(dirPath: string, baseUrl = '/photos'): Promis
 async function readServerPhotosConfig(): Promise<PhotosServerConfig> {
   try {
     const raw = await fs.readFile(CONFIG_FILE_PATH, 'utf-8');
-    return JSON.parse(raw) as PhotosServerConfig;
+    const parsed = JSON.parse(raw) as PhotosServerConfig;
+    return {
+      ...parsed,
+      slideshow: parsed.slideshow ?? INITIAL_SLIDESHOW,
+    };
   } catch {
-    return defaultPhotosConfig as unknown as PhotosServerConfig;
+    return {
+      updatedAt: new Date().toISOString(),
+      gatePhotos: INITIAL_GATE_PHOTOS,
+      albumPhotos: INITIAL_PHOTOS,
+      slideshow: INITIAL_SLIDESHOW,
+    };
   }
 }
 
@@ -56,7 +77,7 @@ export async function GET() {
     ok: true,
     config,
     localFiles,
-    configFilePath: 'src/data/photosConfig.json',
+    configFilePath: 'data/photosConfig.json',
     publicPhotosDir: 'public/photos/',
   });
 }
@@ -70,7 +91,7 @@ export async function POST(request: NextRequest) {
     if (contentType.includes('multipart/form-data')) {
       const formData = await request.formData();
       const files = formData.getAll('files') as File[];
-      const targetSlot = formData.get('slot') as string | null; // e.g. 'main' | 'nha-gai' | 'nha-trai' | 'bao-hy' | 'album'
+      const targetSlot = formData.get('slot') as string | null;
 
       const savedPaths: string[] = [];
       for (const file of files) {
@@ -85,7 +106,14 @@ export async function POST(request: NextRequest) {
           .replace(/^-+|-+$/g, '')
           .toLowerCase();
 
-        const prefix = targetSlot && targetSlot !== 'album' ? `cong-${targetSlot}` : 'album';
+        const prefix =
+          targetSlot === 'music'
+            ? 'music'
+            : targetSlot === 'slide'
+            ? 'slide'
+            : targetSlot && targetSlot !== 'album'
+            ? `cong-${targetSlot}`
+            : 'album';
         const fileName = `${prefix}-${safeBase || 'photo'}-${Date.now().toString().slice(-5)}${ext}`;
         const destPath = path.join(PUBLIC_PHOTOS_DIR, fileName);
         await fs.writeFile(destPath, buffer);
@@ -100,7 +128,7 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // Case 2: Saving updated photo paths (gatePhotos + albumPhotos) directly to src/data/photosConfig.json
+    // Case 2: Saving updated photo paths (gatePhotos + albumPhotos + slideshow) directly to data/photosConfig.json
     const body = (await request.json()) as Partial<PhotosServerConfig>;
     const current = await readServerPhotosConfig();
 
@@ -108,6 +136,7 @@ export async function POST(request: NextRequest) {
       updatedAt: new Date().toISOString(),
       gatePhotos: body.gatePhotos ?? current.gatePhotos,
       albumPhotos: body.albumPhotos ?? current.albumPhotos,
+      slideshow: body.slideshow ?? current.slideshow ?? INITIAL_SLIDESHOW,
     };
 
     await fs.writeFile(CONFIG_FILE_PATH, JSON.stringify(updatedConfig, null, 2) + '\n', 'utf-8');
@@ -117,7 +146,7 @@ export async function POST(request: NextRequest) {
       ok: true,
       config: updatedConfig,
       localFiles,
-      savedTo: 'src/data/photosConfig.json',
+      savedTo: 'data/photosConfig.json',
     });
   } catch (err) {
     return NextResponse.json(

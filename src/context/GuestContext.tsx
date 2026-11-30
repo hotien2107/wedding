@@ -10,8 +10,16 @@ import {
   AttendingStatus,
   GatePhotosMap,
   GatePhotoKey,
+  SlideshowConfig,
+  SlideItem,
+  SlideEffectType,
 } from '@/types/wedding';
-import { INITIAL_STORE_DATA, INITIAL_GATE_PHOTOS, INITIAL_PHOTOS } from '@/data/weddingData';
+import {
+  INITIAL_STORE_DATA,
+  INITIAL_GATE_PHOTOS,
+  INITIAL_PHOTOS,
+  INITIAL_SLIDESHOW,
+} from '@/data/weddingData';
 import { slugifyVietnamese, generateRandomToken, findGuestBySlugAndToken } from '@/lib/db';
 import { soundEngine } from '@/lib/sound';
 import { normalizeWeddingImageUrl, parseBatchImageUrls } from '@/lib/drive';
@@ -33,17 +41,27 @@ interface GuestContextValue {
     key: GatePhotoKey,
     updates: { url?: string; bannerUrl?: string; caption?: string }
   ) => Promise<void>;
-  // Local files in `public/photos/` & Server JSON persistence (`src/data/photosConfig.json`)
+  // Slideshow ("Slide ảnh cưới tự động kèm hiệu ứng")
+  slideshow: SlideshowConfig;
+  updateSlideshow: (nextSlideshow: SlideshowConfig) => void;
+  toggleAlbumPhotoInSlideshow: (photo: AlbumPhoto) => void;
+  selectAllAlbumPhotosForSlideshow: () => void;
+  clearSlideshow: () => void;
+  addUploadedSlidePhoto: (rawUrl: string, caption: string) => SlideItem;
+  addUploadedSlidePhotosBatch: (multilineUrls: string, captionPrefix: string) => SlideItem[];
+  removeSlideItem: (slideId: string) => void;
+  // Local files in `public/photos/` & Server JSON persistence (`data/photosConfig.json`)
   localServerFiles: string[];
   serverSavedAt: string | null;
   isSavingServer: boolean;
   savePhotosConfigToServer: (
     customGatePhotos?: GatePhotosMap,
-    customAlbumPhotos?: AlbumPhoto[]
+    customAlbumPhotos?: AlbumPhoto[],
+    customSlideshow?: SlideshowConfig
   ) => Promise<boolean>;
   uploadLocalFilesToServer: (
     files: FileList | File[],
-    slot: GatePhotoKey | 'album'
+    slot: GatePhotoKey | 'album' | 'slide' | 'music'
   ) => Promise<string[]>;
   // Guests, RSVPs, Wishes & Album Photos
   guests: Guest[];
@@ -62,13 +80,11 @@ interface GuestContextValue {
   addPhoto: (
     rawUrl: string,
     alt: string,
-    eventId: EventId,
     aspectRatio?: 'portrait' | 'landscape' | 'square'
   ) => AlbumPhoto;
   addPhotosBatch: (
     multilineUrls: string,
     defaultAltPrefix: string,
-    eventId: EventId,
     aspectRatio?: 'portrait' | 'landscape' | 'square'
   ) => AlbumPhoto[];
   deletePhoto: (photoId: string) => void;
@@ -93,6 +109,7 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
 
   const [gatePhotos, setGatePhotos] = useState<GatePhotosMap>(INITIAL_GATE_PHOTOS);
   const [photos, setPhotos] = useState<AlbumPhoto[]>(INITIAL_PHOTOS);
+  const [slideshow, setSlideshow] = useState<SlideshowConfig>(INITIAL_SLIDESHOW);
   const [localServerFiles, setLocalServerFiles] = useState<string[]>([]);
   const [serverSavedAt, setServerSavedAt] = useState<string | null>(null);
   const [isSavingServer, setIsSavingServer] = useState<boolean>(false);
@@ -102,7 +119,7 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
   const [wishes, setWishes] = useState<Wish[]>(INITIAL_STORE_DATA.wishes);
   const [pageViews, setPageViews] = useState<number>(INITIAL_STORE_DATA.stats.pageViews);
 
-  // Load initial state from localStorage + pull authoritative photo paths from Next.js server (`src/data/photosConfig.json`)
+  // Load initial state from localStorage + pull authoritative photo paths from Next.js server (`data/photosConfig.json`)
   useEffect(() => {
     try {
       const savedGuest = sessionStorage.getItem(STORAGE_GUEST_KEY);
@@ -119,16 +136,14 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
         if (Array.isArray(parsed.guests)) setGuests(parsed.guests);
         if (Array.isArray(parsed.rsvps)) setRsvps(parsed.rsvps);
         if (Array.isArray(parsed.wishes)) setWishes(parsed.wishes);
-        if (Array.isArray(parsed.photos)) setPhotos(parsed.photos);
-        if (parsed.gatePhotos) setGatePhotos(parsed.gatePhotos);
         if (typeof parsed.pageViews === 'number') setPageViews(parsed.pageViews);
       }
     } catch {
       // ignore storage errors
     }
 
-    // Fetch live `src/data/photosConfig.json` and `public/photos/` file list from the React/Next.js server
-    fetch('/api/photos')
+    // Fetch live `data/photosConfig.json` and `public/photos/` file list from the React/Next.js server
+    fetch('/api/photos', { cache: 'no-store' })
       .then((res) => res.json())
       .then((data) => {
         if (data?.ok && data.config) {
@@ -137,6 +152,9 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
           }
           if (Array.isArray(data.config.albumPhotos)) {
             setPhotos(data.config.albumPhotos);
+          }
+          if (data.config.slideshow) {
+            setSlideshow(data.config.slideshow);
           }
           if (data.config.updatedAt) {
             setServerSavedAt(data.config.updatedAt);
@@ -147,7 +165,7 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
         }
       })
       .catch(() => {
-        // Fallback to bundled JSON if running purely statically
+        // Fallback to bundled defaults if offline
       });
   }, []);
 
@@ -158,6 +176,7 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
       wishes?: Wish[];
       photos?: AlbumPhoto[];
       gatePhotos?: GatePhotosMap;
+      slideshow?: SlideshowConfig;
       pageViews?: number;
     }) => {
       try {
@@ -167,6 +186,7 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
           wishes: next.wishes ?? wishes,
           photos: next.photos ?? photos,
           gatePhotos: next.gatePhotos ?? gatePhotos,
+          slideshow: next.slideshow ?? slideshow,
           pageViews: next.pageViews ?? pageViews,
         };
         localStorage.setItem(STORAGE_STORE_KEY, JSON.stringify(payload));
@@ -174,14 +194,15 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
         // ignore
       }
     },
-    [guests, rsvps, wishes, photos, gatePhotos, pageViews]
+    [guests, rsvps, wishes, photos, gatePhotos, slideshow, pageViews]
   );
 
-  // Persist photo paths directly to `src/data/photosConfig.json` on the Next.js server
+  // Persist photo paths directly to `data/photosConfig.json` on the Next.js server
   const savePhotosConfigToServer = useCallback(
     async (
       customGatePhotos?: GatePhotosMap,
-      customAlbumPhotos?: AlbumPhoto[]
+      customAlbumPhotos?: AlbumPhoto[],
+      customSlideshow?: SlideshowConfig
     ): Promise<boolean> => {
       setIsSavingServer(true);
       try {
@@ -191,6 +212,7 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
           body: JSON.stringify({
             gatePhotos: customGatePhotos ?? gatePhotos,
             albumPhotos: customAlbumPhotos ?? photos,
+            slideshow: customSlideshow ?? slideshow,
           }),
         });
         const data = await res.json();
@@ -208,13 +230,13 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
         setIsSavingServer(false);
       }
     },
-    [gatePhotos, photos]
+    [gatePhotos, photos, slideshow]
   );
 
   // Upload local image file(s) from the user's computer into `public/photos/` on the Next.js server
   const uploadLocalFilesToServer = async (
     files: FileList | File[],
-    slot: GatePhotoKey | 'album'
+    slot: GatePhotoKey | 'album' | 'slide' | 'music'
   ): Promise<string[]> => {
     const fileArray = Array.from(files);
     if (fileArray.length === 0) return [];
@@ -270,7 +292,131 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
 
     setGatePhotos(nextGatePhotos);
     persistStore({ gatePhotos: nextGatePhotos });
-    await savePhotosConfigToServer(nextGatePhotos, photos);
+    await savePhotosConfigToServer(nextGatePhotos, photos, slideshow);
+  };
+
+  // Update slideshow configuration and persist to Next.js server JSON
+  const updateSlideshow = (nextSlideshow: SlideshowConfig) => {
+    setSlideshow(nextSlideshow);
+    persistStore({ slideshow: nextSlideshow });
+    void savePhotosConfigToServer(gatePhotos, photos, nextSlideshow);
+  };
+
+  // Toggle an existing AlbumPhoto into or out of the Slideshow
+  const toggleAlbumPhotoInSlideshow = (photo: AlbumPhoto) => {
+    const exists = slideshow.slides.some(
+      (s) => s.albumPhotoId === photo.id || s.url === photo.url
+    );
+    let nextSlides: SlideItem[];
+    if (exists) {
+      nextSlides = slideshow.slides
+        .filter((s) => s.albumPhotoId !== photo.id && s.url !== photo.url)
+        .map((s, idx) => ({ ...s, order: idx + 1 }));
+    } else {
+      const newSlide: SlideItem = {
+        id: `slide-album-${photo.id}-${Date.now()}`,
+        url: photo.url,
+        thumbUrl: photo.thumbUrl,
+        caption: photo.alt,
+        source: 'album',
+        albumPhotoId: photo.id,
+        order: slideshow.slides.length + 1,
+      };
+      nextSlides = [...slideshow.slides, newSlide];
+    }
+
+    updateSlideshow({
+      ...slideshow,
+      slides: nextSlides,
+    });
+  };
+
+  const selectAllAlbumPhotosForSlideshow = () => {
+    const existingUploadSlides = slideshow.slides.filter((s) => s.source === 'upload');
+    const albumSlides: SlideItem[] = photos
+      .filter((p) => p.visible)
+      .map((p, idx) => ({
+        id: `slide-album-${p.id}`,
+        url: p.url,
+        thumbUrl: p.thumbUrl,
+        caption: p.alt,
+        source: 'album' as const,
+        albumPhotoId: p.id,
+        order: idx + 1,
+      }));
+    const combined = [...existingUploadSlides, ...albumSlides].map((s, idx) => ({
+      ...s,
+      order: idx + 1,
+    }));
+    updateSlideshow({
+      ...slideshow,
+      slides: combined,
+    });
+  };
+
+  const clearSlideshow = () => {
+    updateSlideshow({
+      ...slideshow,
+      slides: [],
+    });
+  };
+
+  // Upload/add a dedicated Slide photo (independent of or in addition to Album)
+  const addUploadedSlidePhoto = (rawUrl: string, caption: string): SlideItem => {
+    const normalized = normalizeWeddingImageUrl(rawUrl);
+    const newSlide: SlideItem = {
+      id: `slide-upload-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      url: normalized.url,
+      thumbUrl: normalized.thumbUrl,
+      caption,
+      source: 'upload',
+      order: slideshow.slides.length + 1,
+    };
+    const nextSlides = [...slideshow.slides, newSlide].map((s, idx) => ({
+      ...s,
+      order: idx + 1,
+    }));
+    updateSlideshow({
+      ...slideshow,
+      slides: nextSlides,
+    });
+    return newSlide;
+  };
+
+  const addUploadedSlidePhotosBatch = (
+    multilineUrls: string,
+    captionPrefix: string
+  ): SlideItem[] => {
+    const parsedList = parseBatchImageUrls(multilineUrls);
+    if (parsedList.length === 0) return [];
+    const now = Date.now();
+    const created: SlideItem[] = parsedList.map((item, idx) => ({
+      id: `slide-upload-${now}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+      url: item.url,
+      thumbUrl: item.thumbUrl,
+      caption: `${captionPrefix} (${idx + 1})`,
+      source: 'upload' as const,
+      order: slideshow.slides.length + idx + 1,
+    }));
+    const nextSlides = [...slideshow.slides, ...created].map((s, idx) => ({
+      ...s,
+      order: idx + 1,
+    }));
+    updateSlideshow({
+      ...slideshow,
+      slides: nextSlides,
+    });
+    return created;
+  };
+
+  const removeSlideItem = (slideId: string) => {
+    const nextSlides = slideshow.slides
+      .filter((s) => s.id !== slideId)
+      .map((s, idx) => ({ ...s, order: idx + 1 }));
+    updateSlideshow({
+      ...slideshow,
+      slides: nextSlides,
+    });
   };
 
   const setGuest = (newGuest: Guest | null) => {
@@ -411,14 +557,13 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
   const updatePhotos = (newPhotos: AlbumPhoto[]) => {
     setPhotos(newPhotos);
     persistStore({ photos: newPhotos });
-    void savePhotosConfigToServer(gatePhotos, newPhotos);
+    void savePhotosConfigToServer(gatePhotos, newPhotos, slideshow);
   };
 
   const addPhoto = (
     rawUrl: string,
     alt: string,
-    eventId: EventId,
-    aspectRatio: 'portrait' | 'landscape' | 'square' = 'landscape'
+    aspectRatio: 'portrait' | 'landscape' | 'square' = 'portrait'
   ): AlbumPhoto => {
     const normalized = normalizeWeddingImageUrl(rawUrl);
     const newPhoto: AlbumPhoto = {
@@ -427,23 +572,21 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
       thumbUrl: normalized.thumbUrl,
       blurDataUrl: DEFAULT_BLUR,
       alt,
-      eventId,
       aspectRatio,
       visible: true,
-      order: photos.length + 1,
+      order: 1,
     };
     const nextPhotos = [newPhoto, ...photos].map((p, idx) => ({ ...p, order: idx + 1 }));
     setPhotos(nextPhotos);
     persistStore({ photos: nextPhotos });
-    void savePhotosConfigToServer(gatePhotos, nextPhotos);
+    void savePhotosConfigToServer(gatePhotos, nextPhotos, slideshow);
     return newPhoto;
   };
 
   const addPhotosBatch = (
     multilineUrls: string,
     defaultAltPrefix: string,
-    eventId: EventId,
-    aspectRatio: 'portrait' | 'landscape' | 'square' = 'landscape'
+    aspectRatio: 'portrait' | 'landscape' | 'square' = 'portrait'
   ): AlbumPhoto[] => {
     const parsedList = parseBatchImageUrls(multilineUrls);
     if (parsedList.length === 0) return [];
@@ -455,7 +598,6 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
       thumbUrl: item.thumbUrl,
       blurDataUrl: DEFAULT_BLUR,
       alt: `${defaultAltPrefix} (${idx + 1})`,
-      eventId,
       aspectRatio,
       visible: true,
       order: idx + 1,
@@ -468,7 +610,7 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
 
     setPhotos(nextPhotos);
     persistStore({ photos: nextPhotos });
-    void savePhotosConfigToServer(gatePhotos, nextPhotos);
+    void savePhotosConfigToServer(gatePhotos, nextPhotos, slideshow);
     return createdPhotos;
   };
 
@@ -478,7 +620,7 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
       .map((p, idx) => ({ ...p, order: idx + 1 }));
     setPhotos(nextPhotos);
     persistStore({ photos: nextPhotos });
-    void savePhotosConfigToServer(gatePhotos, nextPhotos);
+    void savePhotosConfigToServer(gatePhotos, nextPhotos, slideshow);
   };
 
   const incrementPageViews = () => {
@@ -504,6 +646,14 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
         isEventInvited,
         gatePhotos,
         updateGatePhoto,
+        slideshow,
+        updateSlideshow,
+        toggleAlbumPhotoInSlideshow,
+        selectAllAlbumPhotosForSlideshow,
+        clearSlideshow,
+        addUploadedSlidePhoto,
+        addUploadedSlidePhotosBatch,
+        removeSlideItem,
         localServerFiles,
         serverSavedAt,
         isSavingServer,

@@ -16,6 +16,7 @@ import { EventId, AttendingStatus, TimelineItem } from '@/types/wedding';
 import { useGuest } from '@/context/GuestContext';
 import { FlipCountdown } from '@/components/common/FlipCountdown';
 import { TopNavigation } from '@/components/common/TopNavigation';
+import { SmartWeddingImage } from '@/components/common/SmartWeddingImage';
 import { downloadEventICS } from '@/lib/ics';
 import {
   Calendar,
@@ -212,16 +213,15 @@ export function EventDetailView({ initialEventId }: EventDetailViewProps) {
             className="relative flex min-h-[72vh] w-full flex-col items-center justify-center overflow-hidden px-4 py-16 text-center text-white"
             aria-label={`Thông tin chính ${event.fullTitle}`}
           >
-            <Image
-              src={eventHeroBannerUrl}
-              alt={event.fullTitle}
-              fill
-              priority
-              placeholder="blur"
-              blurDataURL={event.blurDataUrl}
-              className="object-cover object-center"
-              sizes="100vw"
-            />
+            <div className="pointer-events-none absolute inset-0">
+              <SmartWeddingImage
+                src={eventHeroBannerUrl}
+                alt={event.fullTitle}
+                priority
+                size="full"
+                className="h-full w-full object-cover object-center"
+              />
+            </div>
             {/* 40% Event Accent Overlay + Dark readable gradient */}
             <div
               className="pointer-events-none absolute inset-0 mix-blend-multiply opacity-40"
@@ -345,17 +345,14 @@ export function EventDetailView({ initialEventId }: EventDetailViewProps) {
                     style={{ borderColor: event.accentColor }}
                   >
                     <div className="relative h-full w-full overflow-hidden rounded-xl">
-                      <Image
+                      <SmartWeddingImage
                         src={eventGatePhotoUrl}
                         alt={
                           eventGateSlot?.caption ||
                           `Ảnh cổng ${event.name} (${event.shortTitle})`
                         }
-                        fill
-                        placeholder="blur"
-                        blurDataURL={event.blurDataUrl}
-                        className="object-cover"
-                        sizes="(max-width: 768px) 85vw, 340px"
+                        size="full"
+                        className="h-full w-full object-cover"
                       />
                     </div>
                   </div>

@@ -1,13 +1,22 @@
 /**
  * Utility for normalizing wedding photo paths & URLs:
  * - Local paths served by Next.js / React server (`public/photos/...` -> `/photos/...`)
- * - Google Drive share links (`drive.google.com/file/d/{ID}/view`) -> `https://lh3.googleusercontent.com/d/{ID}=w1600`
+ * - Google Drive share links (`drive.google.com/file/d/{ID}/view`) -> `https://drive.google.com/thumbnail?id={ID}&sz=w1600`
  * - Direct HTTP/HTTPS image URLs
  */
+
+export function isGoogleDriveFolderUrl(input: string): boolean {
+  return /drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\//i.test(input.trim());
+}
 
 export function extractGoogleDriveFileId(input: string): string | null {
   const trimmed = input.trim();
   if (!trimmed) return null;
+
+  // Do not match Google Drive folder URLs as image file IDs
+  if (isGoogleDriveFolderUrl(trimmed)) {
+    return null;
+  }
 
   // Never treat local file paths or filenames with extensions as raw Drive IDs
   if (
@@ -43,6 +52,7 @@ export interface NormalizedImageUrls {
   thumbUrl: string;
   isGoogleDrive: boolean;
   isLocalPath: boolean;
+  isDriveFolder: boolean;
   driveFileId: string | null;
 }
 
@@ -51,6 +61,17 @@ export interface NormalizedImageUrls {
  */
 export function normalizeWeddingImageUrl(rawUrl: string): NormalizedImageUrls {
   let cleaned = rawUrl.trim();
+
+  if (isGoogleDriveFolderUrl(cleaned)) {
+    return {
+      url: cleaned,
+      thumbUrl: cleaned,
+      isGoogleDrive: false,
+      isLocalPath: false,
+      isDriveFolder: true,
+      driveFileId: null,
+    };
+  }
 
   // Strip `public/` prefix if the user copied a project-relative path like `public/photos/cong-nha-gai.jpg`
   if (cleaned.startsWith('public/')) {
@@ -64,7 +85,6 @@ export function normalizeWeddingImageUrl(rawUrl: string): NormalizedImageUrls {
       cleaned.startsWith('images/') ||
       /\.(jpg|jpeg|png|webp|avif|gif)$/i.test(cleaned))
   ) {
-    // If user typed `cong-nha-gai.jpg`, default to `/photos/cong-nha-gai.jpg`
     cleaned = cleaned.includes('/') ? `/${cleaned}` : `/photos/${cleaned}`;
   }
 
@@ -74,6 +94,7 @@ export function normalizeWeddingImageUrl(rawUrl: string): NormalizedImageUrls {
       thumbUrl: cleaned,
       isGoogleDrive: false,
       isLocalPath: true,
+      isDriveFolder: false,
       driveFileId: null,
     };
   }
@@ -81,10 +102,11 @@ export function normalizeWeddingImageUrl(rawUrl: string): NormalizedImageUrls {
   const driveId = extractGoogleDriveFileId(cleaned);
   if (driveId) {
     return {
-      url: `https://lh3.googleusercontent.com/d/${driveId}=w1600`,
-      thumbUrl: `https://lh3.googleusercontent.com/d/${driveId}=w800`,
+      url: `https://drive.google.com/thumbnail?id=${driveId}&sz=w1600`,
+      thumbUrl: `https://drive.google.com/thumbnail?id=${driveId}&sz=w1000`,
       isGoogleDrive: true,
       isLocalPath: false,
+      isDriveFolder: false,
       driveFileId: driveId,
     };
   }
@@ -94,23 +116,26 @@ export function normalizeWeddingImageUrl(rawUrl: string): NormalizedImageUrls {
     thumbUrl: cleaned,
     isGoogleDrive: false,
     isLocalPath: false,
+    isDriveFolder: false,
     driveFileId: null,
   };
 }
 
 /**
- * Extracts multiple image file paths or URLs from a multi-line or comma-separated text block.
+ * Extracts multiple image file paths or URLs from a multi-line, space-separated, or comma-separated text block.
  */
 export function parseBatchImageUrls(multilineInput: string): NormalizedImageUrls[] {
-  const lines = multilineInput
-    .split(/[\r\n,]+/)
+  const tokens = multilineInput
+    .split(/[\r\n,\s]+/)
     .map((s) => s.trim())
     .filter(Boolean);
 
   const seen = new Set<string>();
   const results: NormalizedImageUrls[] = [];
 
-  for (const token of lines) {
+  for (const token of tokens) {
+    if (isGoogleDriveFolderUrl(token)) continue;
+
     const isUrl = token.startsWith('http://') || token.startsWith('https://');
     const isLocalFile =
       token.startsWith('/') ||
@@ -122,8 +147,9 @@ export function parseBatchImageUrls(multilineInput: string): NormalizedImageUrls
     if (!isUrl && !isLocalFile && !driveId) continue;
 
     const normalized = normalizeWeddingImageUrl(token);
-    if (!seen.has(normalized.url)) {
-      seen.add(normalized.url);
+    const dedupeKey = normalized.driveFileId || normalized.url;
+    if (!seen.has(dedupeKey)) {
+      seen.add(dedupeKey);
       results.push(normalized);
     }
   }

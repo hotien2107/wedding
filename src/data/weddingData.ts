@@ -1,11 +1,221 @@
-import { WeddingEvent, AlbumPhoto, StoreData, GatePhotosMap } from '@/types/wedding';
-import photosConfigJson from '@/data/photosConfig.json';
+import {
+  WeddingEvent,
+  AlbumPhoto,
+  StoreData,
+  GatePhotosMap,
+  SlideshowConfig,
+} from '@/types/wedding';
 
-export const INITIAL_GATE_PHOTOS: GatePhotosMap =
-  photosConfigJson.gatePhotos as unknown as GatePhotosMap;
+export const INITIAL_GATE_PHOTOS: GatePhotosMap = {
+  main: {
+    key: 'main',
+    label: 'Ảnh Cổng Chính (Bìa Thiệp & Phong Bì)',
+    subtitle: 'Hiển thị ở mặt trước phong bì, thiệp mở và hình nền lớn đầu trang chủ',
+    url: 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=1920&q=85',
+    bannerUrl:
+      'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=1920&q=85',
+    caption: 'Ảnh cổng chính thiệp cưới Việt Tiến & Thanh Tuyền',
+  },
+  'nha-gai': {
+    key: 'nha-gai',
+    label: 'Ảnh Cổng Nhà Gái (Lễ Vu Quy)',
+    subtitle: 'Hiển thị ở Thẻ sự kiện Nhà gái (20/12/2026) và khung Ảnh Cổng trang Lễ Vu Quy',
+    url: 'https://lh3.googleusercontent.com/d/1-FpV_zHDYt0nL9VXe4vhcAMg-IkNrEwe=w1600',
+    bannerUrl: 'https://lh3.googleusercontent.com/d/1-FpV_zHDYt0nL9VXe4vhcAMg-IkNrEwe=w1600',
+    caption: 'Ảnh cổng Lễ Vu Quy – Nhà Gái (20/12/2026)',
+  },
+  'nha-trai': {
+    key: 'nha-trai',
+    label: 'Ảnh Cổng Nhà Trai (Lễ Thành Hôn)',
+    subtitle: 'Hiển thị ở Thẻ sự kiện Nhà trai (27/12/2026) và khung Ảnh Cổng trang Lễ Thành Hôn',
+    url: 'https://images.unsplash.com/photo-1465495976277-4387d4b0b4c6?auto=format&fit=crop&w=1200&q=85',
+    bannerUrl:
+      'https://images.unsplash.com/photo-1511285560929-80b456fea0bc?auto=format&fit=crop&w=1600&q=85',
+    caption: 'Ảnh cổng Lễ Thành Hôn – Nhà Trai (27/12/2026)',
+  },
+  'bao-hy': {
+    key: 'bao-hy',
+    label: 'Ảnh Cổng Lễ Báo Hỷ (Tiệc Báo Hỷ)',
+    subtitle: 'Hiển thị ở Thẻ sự kiện Báo hỷ (31/12/2026) và khung Ảnh Cổng trang Tiệc Báo Hỷ',
+    url: 'https://images.unsplash.com/photo-1530103862676-de8c9debad1d?auto=format&fit=crop&w=1200&q=85',
+    bannerUrl:
+      'https://images.unsplash.com/photo-1519671482749-fd09be7ccebf?auto=format&fit=crop&w=1600&q=85',
+    caption: 'Ảnh cổng Tiệc Báo Hỷ – Đêm Thân Mật (31/12/2026)',
+  },
+};
 
-export const INITIAL_PHOTOS: AlbumPhoto[] =
-  photosConfigJson.albumPhotos as unknown as AlbumPhoto[];
+const DEFAULT_BLUR =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAACXBIWXMAAAsTAAALEwEAmpwYAAAAMklEQVR4nAEnANj/AOrl4N3b19TPysrHwgCxr6qon5qWkouJiIEA3tzb0tHQzMrIwb6+WOgY4Oec8N4AAAAASUVORK5CYII=';
+
+export const INITIAL_PHOTOS: AlbumPhoto[] = [
+  {
+    id: 'photo-1',
+    url: 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=1400&q=85',
+    thumbUrl:
+      'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=600&q=80',
+    blurDataUrl: DEFAULT_BLUR,
+    alt: 'Khoảnh khắc nắm tay nhau trong nắng sớm lễ Vu Quy',
+    eventId: 'nha-gai',
+    aspectRatio: 'landscape',
+    visible: true,
+    order: 1,
+  },
+  {
+    id: 'photo-2',
+    url: 'https://images.unsplash.com/photo-1522673607200-164d1b6ce486?auto=format&fit=crop&w=1200&q=85',
+    thumbUrl:
+      'https://images.unsplash.com/photo-1522673607200-164d1b6ce486?auto=format&fit=crop&w=600&q=80',
+    blurDataUrl: DEFAULT_BLUR,
+    alt: 'Ảnh cổng Nhà gái – Lễ Vu Quy dịu dàng sắc hồng pastel',
+    eventId: 'nha-gai',
+    aspectRatio: 'portrait',
+    visible: true,
+    order: 2,
+  },
+  {
+    id: 'photo-3',
+    url: 'https://images.unsplash.com/photo-1511285560929-80b456fea0bc?auto=format&fit=crop&w=1400&q=85',
+    thumbUrl:
+      'https://images.unsplash.com/photo-1511285560929-80b456fea0bc?auto=format&fit=crop&w=600&q=80',
+    blurDataUrl: DEFAULT_BLUR,
+    alt: 'Lễ Thành Hôn trang trọng tại không gian xanh sage Nhà trai',
+    eventId: 'nha-trai',
+    aspectRatio: 'landscape',
+    visible: true,
+    order: 3,
+  },
+  {
+    id: 'photo-4',
+    url: 'https://images.unsplash.com/photo-1465495976277-4387d4b0b4c6?auto=format&fit=crop&w=1200&q=85',
+    thumbUrl:
+      'https://images.unsplash.com/photo-1465495976277-4387d4b0b4c6?auto=format&fit=crop&w=600&q=80',
+    blurDataUrl: DEFAULT_BLUR,
+    alt: 'Ảnh cổng Nhà trai – Trao nhẫn cưới thiêng liêng',
+    eventId: 'nha-trai',
+    aspectRatio: 'portrait',
+    visible: true,
+    order: 4,
+  },
+  {
+    id: 'photo-5',
+    url: 'https://images.unsplash.com/photo-1519671482749-fd09be7ccebf?auto=format&fit=crop&w=1400&q=85',
+    thumbUrl:
+      'https://images.unsplash.com/photo-1519671482749-fd09be7ccebf?auto=format&fit=crop&w=600&q=80',
+    blurDataUrl: DEFAULT_BLUR,
+    alt: 'Bàn tiệc ánh nến vàng lung linh đêm Báo Hỷ',
+    eventId: 'bao-hy',
+    aspectRatio: 'landscape',
+    visible: true,
+    order: 5,
+  },
+  {
+    id: 'photo-6',
+    url: 'https://images.unsplash.com/photo-1519225421980-715cb0215aed?auto=format&fit=crop&w=1200&q=85',
+    thumbUrl:
+      'https://images.unsplash.com/photo-1519225421980-715cb0215aed?auto=format&fit=crop&w=600&q=80',
+    blurDataUrl: DEFAULT_BLUR,
+    alt: 'Không gian hoa tươi trang trí tinh tế tại Lễ Vu Quy',
+    eventId: 'nha-gai',
+    aspectRatio: 'square',
+    visible: true,
+    order: 6,
+  },
+  {
+    id: 'photo-7',
+    url: 'https://images.unsplash.com/photo-1532712938310-34cb3982ef74?auto=format&fit=crop&w=1200&q=85',
+    thumbUrl:
+      'https://images.unsplash.com/photo-1532712938310-34cb3982ef74?auto=format&fit=crop&w=600&q=80',
+    blurDataUrl: DEFAULT_BLUR,
+    alt: 'Cô dâu chú rể rạng rỡ bước đi giữa hàng hoa chúc phúc',
+    eventId: 'nha-trai',
+    aspectRatio: 'portrait',
+    visible: true,
+    order: 7,
+  },
+  {
+    id: 'photo-8',
+    url: 'https://images.unsplash.com/photo-1530103862676-de8c9debad1d?auto=format&fit=crop&w=1400&q=85',
+    thumbUrl:
+      'https://images.unsplash.com/photo-1530103862676-de8c9debad1d?auto=format&fit=crop&w=600&q=80',
+    blurDataUrl: DEFAULT_BLUR,
+    alt: 'Ảnh cổng & Nâng ly sâm-panh tại Tiệc Báo Hỷ',
+    eventId: 'bao-hy',
+    aspectRatio: 'landscape',
+    visible: true,
+    order: 8,
+  },
+  {
+    id: 'photo-9',
+    url: 'https://images.unsplash.com/photo-1583939003579-730e3918a45a?auto=format&fit=crop&w=1200&q=85',
+    thumbUrl:
+      'https://images.unsplash.com/photo-1583939003579-730e3918a45a?auto=format&fit=crop&w=600&q=80',
+    blurDataUrl: DEFAULT_BLUR,
+    alt: 'Ánh mắt trìu mến trong bộ ảnh kỷ niệm tại Nhà Gái',
+    eventId: 'nha-gai',
+    aspectRatio: 'portrait',
+    visible: true,
+    order: 9,
+  },
+  {
+    id: 'photo-10',
+    url: 'https://images.unsplash.com/photo-1515934751635-c81c6bc9a2d8?auto=format&fit=crop&w=1200&q=85',
+    thumbUrl:
+      'https://images.unsplash.com/photo-1515934751635-c81c6bc9a2d8?auto=format&fit=crop&w=600&q=80',
+    blurDataUrl: DEFAULT_BLUR,
+    alt: 'Chi tiết nhẫn cưới vàng chạm khắc tinh xảo',
+    eventId: 'nha-trai',
+    aspectRatio: 'square',
+    visible: true,
+    order: 10,
+  },
+  {
+    id: 'photo-11',
+    url: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?auto=format&fit=crop&w=1400&q=85',
+    thumbUrl:
+      'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?auto=format&fit=crop&w=600&q=80',
+    blurDataUrl: DEFAULT_BLUR,
+    alt: 'Đêm nhạc Acoustic ấm áp tại buổi tiệc Báo Hỷ ven sông',
+    eventId: 'bao-hy',
+    aspectRatio: 'landscape',
+    visible: true,
+    order: 11,
+  },
+  {
+    id: 'photo-12',
+    url: 'https://images.unsplash.com/photo-1507504031003-b417219a0fde?auto=format&fit=crop&w=1200&q=85',
+    thumbUrl:
+      'https://images.unsplash.com/photo-1507504031003-b417219a0fde?auto=format&fit=crop&w=600&q=80',
+    blurDataUrl: DEFAULT_BLUR,
+    alt: 'Điệu nhảy đầu tiên dưới ánh đèn vàng lãng mạn',
+    eventId: 'bao-hy',
+    aspectRatio: 'portrait',
+    visible: true,
+    order: 12,
+  },
+];
+
+export const INITIAL_SLIDESHOW: SlideshowConfig = {
+  enabled: true,
+  title: 'Slide Ảnh Cưới Kỷ Niệm',
+  subtitle: 'Những thước phim tình yêu của Việt Tiến & Thanh Tuyền',
+  effect: 'auto-mix',
+  durationMs: 4500,
+  showPetalsAndSparkles: true,
+  showCaptions: true,
+  musicEnabled: true,
+  musicTrack: 'builtin:canon-in-d',
+  musicTitle: 'Canon in D – Piano & Strings Lãng Mạn',
+  musicVolume: 0.75,
+  slides: INITIAL_PHOTOS.slice(0, 6).map((p, idx) => ({
+    id: `slide-init-${idx + 1}`,
+    url: p.url,
+    thumbUrl: p.thumbUrl,
+    caption: p.alt,
+    source: 'album',
+    albumPhotoId: p.id,
+    order: idx + 1,
+  })),
+};
 
 export const COUPLE_INFO = {
   groomName: 'Hồ Hoàng Việt Tiến',
@@ -319,6 +529,7 @@ export const INITIAL_STORE_DATA: StoreData = {
   ],
   photos: INITIAL_PHOTOS,
   gatePhotos: INITIAL_GATE_PHOTOS,
+  slideshow: INITIAL_SLIDESHOW,
   stats: {
     pageViews: 248,
   },

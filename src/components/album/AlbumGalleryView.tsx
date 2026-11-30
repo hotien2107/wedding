@@ -1,12 +1,12 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import Image from 'next/image';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
-import { WEDDING_EVENTS } from '@/data/weddingData';
-import { EventId } from '@/types/wedding';
+import { COUPLE_INFO } from '@/data/weddingData';
 import { useGuest } from '@/context/GuestContext';
 import { TopNavigation } from '@/components/common/TopNavigation';
+import { SmartWeddingImage } from '@/components/common/SmartWeddingImage';
+import { WeddingSlideshowPlayer } from '@/components/album/WeddingSlideshowPlayer';
 import {
   ZoomIn,
   X,
@@ -14,35 +14,23 @@ import {
   ChevronRight,
   Download,
   Check,
+  Heart,
 } from 'lucide-react';
-
-type FilterTab = 'all' | EventId;
 
 export function AlbumGalleryView() {
   const prefersReducedMotion = useReducedMotion() ?? false;
-  const { photos: storePhotos, gatePhotos } = useGuest();
+  const { photos: storePhotos, slideshow } = useGuest();
   const photos = React.useMemo(
     () => storePhotos.filter((p) => p.visible).sort((a, b) => a.order - b.order),
     [storePhotos]
   );
-  const [activeFilter, setActiveFilter] = useState<FilterTab>('all');
+
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [slideDirection, setSlideDirection] = useState<number>(1);
   const [downloadingAll, setDownloadingAll] = useState<boolean>(false);
 
   const dialogRef = useRef<HTMLDialogElement>(null);
   const touchStartX = useRef<number | null>(null);
-
-  const displayedGateEvents: EventId[] = React.useMemo(() => {
-    const allEventIds: EventId[] = ['nha-gai', 'nha-trai', 'bao-hy'];
-    if (activeFilter === 'all') return allEventIds;
-    return [activeFilter];
-  }, [activeFilter]);
-
-  const filteredPhotos = React.useMemo(() => {
-    if (activeFilter === 'all') return photos;
-    return photos.filter((p) => p.eventId === activeFilter);
-  }, [photos, activeFilter]);
 
   const openLightbox = (idx: number) => {
     setSelectedIndex(idx);
@@ -59,20 +47,20 @@ export function AlbumGalleryView() {
   }, []);
 
   const showPrev = useCallback(() => {
-    if (selectedIndex === null || filteredPhotos.length === 0) return;
+    if (selectedIndex === null || photos.length === 0) return;
     setSlideDirection(-1);
     setSelectedIndex((prev) =>
-      prev === null ? 0 : (prev - 1 + filteredPhotos.length) % filteredPhotos.length
+      prev === null ? 0 : (prev - 1 + photos.length) % photos.length
     );
-  }, [selectedIndex, filteredPhotos.length]);
+  }, [selectedIndex, photos.length]);
 
   const showNext = useCallback(() => {
-    if (selectedIndex === null || filteredPhotos.length === 0) return;
+    if (selectedIndex === null || photos.length === 0) return;
     setSlideDirection(1);
     setSelectedIndex((prev) =>
-      prev === null ? 0 : (prev + 1) % filteredPhotos.length
+      prev === null ? 0 : (prev + 1) % photos.length
     );
-  }, [selectedIndex, filteredPhotos.length]);
+  }, [selectedIndex, photos.length]);
 
   // Keyboard ArrowLeft / ArrowRight navigation inside lightbox
   useEffect(() => {
@@ -90,7 +78,6 @@ export function AlbumGalleryView() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [selectedIndex, showPrev, showNext]);
 
-  // Light-dismiss pointer outside check for native <dialog>
   const handleDialogPointerUp = (e: React.PointerEvent<HTMLDialogElement>) => {
     if (e.target === dialogRef.current) {
       closeLightbox();
@@ -104,40 +91,23 @@ export function AlbumGalleryView() {
     }, 1800);
   };
 
-  const activePhoto = selectedIndex !== null ? filteredPhotos[selectedIndex] : null;
-
-  const filterTabs: { id: FilterTab; label: string; color: string; bgLight: string }[] = [
-    { id: 'all', label: 'Tất cả', color: '#C97B63', bgLight: '#F5F0E8' },
-    {
-      id: 'nha-gai',
-      label: 'Nhà gái',
-      color: WEDDING_EVENTS['nha-gai'].accentColor,
-      bgLight: WEDDING_EVENTS['nha-gai'].accentLight,
-    },
-    {
-      id: 'nha-trai',
-      label: 'Nhà trai',
-      color: WEDDING_EVENTS['nha-trai'].accentColor,
-      bgLight: WEDDING_EVENTS['nha-trai'].accentLight,
-    },
-    {
-      id: 'bao-hy',
-      label: 'Báo hỷ',
-      color: WEDDING_EVENTS['bao-hy'].accentColor,
-      bgLight: WEDDING_EVENTS['bao-hy'].accentLight,
-    },
-  ];
+  const activePhoto = selectedIndex !== null ? photos[selectedIndex] : null;
 
   return (
     <div className="min-h-screen bg-[#FFFFFF] text-[#3A322A]">
       <TopNavigation />
 
       <main id="main-content" className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20">
-        {/* Header Row + Optional "Tải tất cả" Button top-right */}
+        {/* Header Row + "Tải tất cả" Button top-right */}
         <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-6 border-b border-[#D9CDB8]/60 pb-8">
           <div>
-            <span className="invitation-kicker text-[#C97B63]">Khoảnh Khắc Đáng Nhớ</span>
-            <h1 className="heading-section mt-2 text-[#3A322A]">Album của chúng tôi</h1>
+            <span className="invitation-kicker text-[#C97B63]">Khoảnh Khắc Hạnh Phúc</span>
+            <h1 className="heading-section mt-2 text-[#3A322A]">
+              Album Ảnh Cưới {COUPLE_INFO.groomShort} &amp; {COUPLE_INFO.brideShort}
+            </h1>
+            <p className="mt-2 text-sm text-[#9A8C76]">
+              Bộ ảnh kỷ niệm chung của hai chúng mình ({photos.length} khung hình).
+            </p>
           </div>
 
           <button
@@ -153,209 +123,97 @@ export function AlbumGalleryView() {
             ) : (
               <>
                 <Download className="h-4 w-4 text-[#C97B63]" aria-hidden="true" />
-                <span>Tải tất cả ({filteredPhotos.length} ảnh)</span>
+                <span>Tải tất cả ({photos.length} ảnh)</span>
               </>
             )}
           </button>
         </div>
 
-        {/* Filter Tabs: Tất cả / Nhà gái / Nhà trai / Báo hỷ (active tab light accent background + underline) */}
-        <div
-          role="tablist"
-          aria-label="Lọc ảnh cưới theo sự kiện"
-          className="mt-8 flex flex-wrap items-center gap-2.5"
-        >
-          {filterTabs.map((tab) => {
-            const isActive = activeFilter === tab.id;
+        {/* WEDDING SLIDESHOW CINEMA PLAYER WITH AUTOMATIC EFFECTS */}
+        {slideshow && slideshow.slides.length > 0 && (
+          <section className="mt-10" aria-label="Trình chiếu Slide ảnh cưới">
+            <WeddingSlideshowPlayer config={slideshow} />
+          </section>
+        )}
+
+        {/* Unified Photo Grid */}
+        <div className="mt-14 mb-6 flex items-center justify-between border-t border-[#D9CDB8]/60 pt-8">
+          <h2 className="font-serif text-xl sm:text-2xl font-semibold text-[#3A322A]">
+            Toàn Bộ Khung Hình Trong Album ({photos.length} ảnh)
+          </h2>
+          <span className="text-xs text-[#9A8C76]">Chạm vào từng ảnh để xem kích thước gốc</span>
+        </div>
+
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {photos.map((photo, idx) => {
+            const heightClass =
+              photo.aspectRatio === 'landscape'
+                ? 'h-[280px] sm:h-[300px]'
+                : photo.aspectRatio === 'square'
+                ? 'h-[340px] sm:h-[350px]'
+                : 'h-[420px] sm:h-[440px]';
+
             return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => {
-                  setActiveFilter(tab.id);
-                  setSelectedIndex(null);
+              <motion.figure
+                key={photo.id}
+                initial={
+                  prefersReducedMotion
+                    ? { opacity: 0 }
+                    : { opacity: 0, y: 16 }
+                }
+                animate={{ opacity: 1, y: 0 }}
+                transition={{
+                  duration: 0.4,
+                  delay: prefersReducedMotion ? 0 : (idx % 6) * 0.06,
+                  ease: 'easeOut',
                 }}
-                style={{
-                  backgroundColor: isActive ? tab.bgLight : 'transparent',
-                }}
-                className={`relative rounded-xl px-5 py-2.5 text-xs sm:text-sm font-medium transition-colors duration-300 ${
-                  isActive ? 'text-[#3A322A] font-semibold' : 'text-[#9A8C76] hover:text-[#3A322A]'
-                }`}
+                className="group relative overflow-hidden rounded-2xl border border-[#D9CDB8]/75 bg-[#F5F0E8] shadow-sm"
               >
-                <span className="flex items-center gap-2">
-                  <span
-                    className="h-2.5 w-2.5 rounded-full"
-                    style={{ backgroundColor: tab.color }}
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => openLightbox(idx)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      openLightbox(idx);
+                    }
+                  }}
+                  aria-label={`Phóng to ảnh: ${photo.alt}`}
+                  className={`relative w-full overflow-hidden ${heightClass} cursor-pointer`}
+                >
+                  <SmartWeddingImage
+                    src={photo.thumbUrl || photo.url}
+                    alt={photo.alt}
+                    size="thumb"
+                    className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.06]"
+                  />
+
+                  {/* Dark overlay + center zoom icon on hover */}
+                  <div
+                    className="absolute inset-0 flex flex-col items-center justify-center bg-black/40 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
                     aria-hidden="true"
-                  />
-                  <span>{tab.label}</span>
-                </span>
-                {isActive && (
-                  <motion.div
-                    layoutId="album-filter-underline"
-                    transition={{ duration: 0.3, ease: 'easeInOut' }}
-                    className="absolute bottom-0 inset-x-3 h-[2.5px] rounded-full"
-                    style={{ backgroundColor: tab.color }}
-                  />
-                )}
-              </button>
+                  >
+                    <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/25 text-white backdrop-blur-md transition-transform duration-300 group-hover:scale-110">
+                      <ZoomIn className="h-5 w-5" />
+                    </span>
+                  </div>
+
+                  {/* Subtle index badge at bottom-left */}
+                  <div className="pointer-events-none absolute bottom-3 left-3 z-10">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-black/55 px-3 py-1 text-[11px] font-medium text-white backdrop-blur-md">
+                      <Heart className="h-3 w-3 text-[#E8B4B8]" />
+                      <span>#{idx + 1}</span>
+                    </span>
+                  </div>
+                </div>
+              </motion.figure>
             );
           })}
         </div>
-
-        {/* Featured Gate Photos Section ("Ảnh Cổng Nhà Gái / Nhà Trai / Lễ Báo Hỷ") */}
-        <section className="mt-10" aria-label="Ảnh cổng 3 buổi lễ">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="font-serif text-lg sm:text-xl font-semibold text-[#3A322A]">
-              {activeFilter === 'all'
-                ? 'Ảnh Cổng 3 Sự Kiện (Nhà Gái • Nhà Trai • Lễ Báo Hỷ)'
-                : `Ảnh Cổng ${WEDDING_EVENTS[activeFilter].name} (${WEDDING_EVENTS[activeFilter].shortTitle})`}
-            </h2>
-          </div>
-
-          <div
-            className={`grid gap-5 ${
-              displayedGateEvents.length === 1
-                ? 'grid-cols-1 max-w-sm'
-                : 'grid-cols-1 sm:grid-cols-3'
-            }`}
-          >
-            {displayedGateEvents.map((evId) => {
-              const ev = WEDDING_EVENTS[evId];
-              const slot = gatePhotos?.[evId];
-              const gateUrl = slot?.url || ev.cardImage;
-              return (
-                <div
-                  key={evId}
-                  style={{
-                    borderColor: ev.accentColor,
-                    backgroundColor: ev.accentLight,
-                  }}
-                  className="overflow-hidden rounded-2xl border-2 p-3 shadow-sm"
-                >
-                  <div className="relative aspect-[3/4] w-full overflow-hidden rounded-xl bg-[#F5F0E8]">
-                    <Image
-                      src={gateUrl}
-                      alt={slot?.caption || `Ảnh cổng ${ev.name}`}
-                      fill
-                      placeholder="blur"
-                      blurDataURL={ev.blurDataUrl}
-                      className="object-cover"
-                      sizes="(max-width: 640px) 95vw, 340px"
-                    />
-                    <span
-                      style={{ backgroundColor: ev.accentColor }}
-                      className="absolute left-3 top-3 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#3A322A] shadow"
-                    >
-                      Ảnh Cổng • {ev.name}
-                    </span>
-                  </div>
-                  <div className="mt-3 px-1">
-                    <p className="font-serif text-base font-semibold text-[#3A322A]">
-                      {ev.shortTitle} ({ev.name})
-                    </p>
-                    <p className="mt-0.5 text-xs text-[#9A8C76]">
-                      {slot?.caption || ev.dateDisplay}
-                    </p>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* Masonry Photo Grid with gap 12px (gap-3) & FLIP layout animation */}
-        <div className="mt-12 mb-4 border-t border-[#D9CDB8]/60 pt-8">
-          <h2 className="font-serif text-lg sm:text-xl font-semibold text-[#3A322A]">
-            Tất cả khoảnh khắc trong Album ({filteredPhotos.length} ảnh)
-          </h2>
-        </div>
-        <motion.div
-          layout
-          className="mt-4 columns-1 sm:columns-2 lg:columns-3 gap-3 space-y-3"
-        >
-          <AnimatePresence mode="popLayout">
-            {filteredPhotos.map((photo, idx) => {
-              const ev = WEDDING_EVENTS[photo.eventId];
-              const heightClass =
-                photo.aspectRatio === 'portrait'
-                  ? 'aspect-[3/4]'
-                  : photo.aspectRatio === 'square'
-                  ? 'aspect-square'
-                  : 'aspect-[4/3]';
-
-              return (
-                <motion.figure
-                  key={photo.id}
-                  layout
-                  initial={
-                    prefersReducedMotion
-                      ? { opacity: 0 }
-                      : { opacity: 0, y: 15, scale: 0.95 }
-                  }
-                  animate={
-                    prefersReducedMotion
-                      ? { opacity: 1 }
-                      : { opacity: 1, y: 0, scale: 1 }
-                  }
-                  exit={
-                    prefersReducedMotion
-                      ? { opacity: 0 }
-                      : { opacity: 0, scale: 0.95 }
-                  }
-                  transition={{
-                    duration: 0.4,
-                    delay: prefersReducedMotion ? 0 : (idx % 6) * 0.08,
-                    ease: 'easeOut',
-                  }}
-                  className="group relative break-inside-avoid overflow-hidden rounded-2xl border border-[#D9CDB8]/60 bg-[#F5F0E8]"
-                >
-                  <button
-                    type="button"
-                    onClick={() => openLightbox(idx)}
-                    aria-label={`Phóng to ảnh: ${photo.alt}`}
-                    className={`relative block w-full overflow-hidden ${heightClass} cursor-pointer text-left`}
-                  >
-                    <Image
-                      src={photo.thumbUrl}
-                      alt={photo.alt}
-                      fill
-                      placeholder="blur"
-                      blurDataURL={photo.blurDataUrl}
-                      className="object-cover transition-transform duration-400 ease-out group-hover:scale-[1.08]"
-                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                    />
-
-                    {/* Dark overlay + center zoom icon on hover */}
-                    <div
-                      className="absolute inset-0 flex flex-col items-center justify-center bg-black/45 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-                      aria-hidden="true"
-                    >
-                      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur-md transition-transform duration-300 group-hover:scale-110">
-                        <ZoomIn className="h-5 w-5" />
-                      </span>
-                    </div>
-
-                    {/* Event badge at bottom-left */}
-                    <div className="pointer-events-none absolute bottom-3 left-3 z-10">
-                      <span
-                        className="inline-block rounded-full px-3 py-1 text-[11px] font-semibold text-[#3A322A] shadow-sm"
-                        style={{ backgroundColor: ev?.accentColor || '#E8B4B8' }}
-                      >
-                        {ev?.name}
-                      </span>
-                    </div>
-                  </button>
-                </motion.figure>
-              );
-            })}
-          </AnimatePresence>
-        </motion.div>
       </main>
 
-      {/* NATIVE <dialog> LIGHTBOX (Accessible top-layer modal, Esc & swipe support) */}
+      {/* NATIVE <dialog> LIGHTBOX */}
       <dialog
         ref={dialogRef}
         aria-label="Trình xem ảnh phóng to"
@@ -377,7 +235,6 @@ export function AlbumGalleryView() {
               touchStartX.current = null;
             }}
           >
-            {/* Close Button X (rotates 90deg on hover per spec) */}
             <button
               type="button"
               onClick={closeLightbox}
@@ -390,7 +247,6 @@ export function AlbumGalleryView() {
               />
             </button>
 
-            {/* Previous Slide Button */}
             <button
               type="button"
               onClick={(e) => {
@@ -403,7 +259,6 @@ export function AlbumGalleryView() {
               <ChevronLeft className="h-6 w-6" aria-hidden="true" />
             </button>
 
-            {/* Next Slide Button */}
             <button
               type="button"
               onClick={(e) => {
@@ -416,9 +271,8 @@ export function AlbumGalleryView() {
               <ChevronRight className="h-6 w-6" aria-hidden="true" />
             </button>
 
-            {/* Horizontal Sliding Image Container (0.35s) */}
             <div
-              className="relative flex h-[72vh] w-full max-w-5xl items-center justify-center overflow-hidden"
+              className="relative flex h-[75vh] w-full max-w-5xl items-center justify-center overflow-hidden"
               onClick={(e) => e.stopPropagation()}
             >
               <AnimatePresence mode="wait" custom={slideDirection}>
@@ -437,22 +291,18 @@ export function AlbumGalleryView() {
                       : { x: slideDirection * -90, opacity: 0, scale: 0.96 }
                   }
                   transition={{ duration: 0.35, ease: 'easeOut' }}
-                  className="relative h-full w-full"
+                  className="relative flex h-full w-full items-center justify-center"
                 >
-                  <Image
+                  <SmartWeddingImage
                     src={activePhoto.url}
                     alt={activePhoto.alt}
-                    fill
-                    placeholder="blur"
-                    blurDataURL={activePhoto.blurDataUrl}
-                    className="object-contain"
-                    sizes="95vw"
+                    size="full"
+                    className="max-h-full max-w-full object-contain"
                   />
                 </motion.div>
               </AnimatePresence>
             </div>
 
-            {/* Bottom Caption + Fading Counter "3 / 12" */}
             <div
               className="mt-4 flex flex-col items-center text-center"
               onClick={(e) => e.stopPropagation()}
@@ -467,7 +317,7 @@ export function AlbumGalleryView() {
                   transition={{ duration: 0.25 }}
                   className="mt-1.5 rounded-full bg-white/15 px-3.5 py-1 text-xs font-medium tracking-widest text-white/80"
                 >
-                  {selectedIndex + 1} / {filteredPhotos.length}
+                  {selectedIndex + 1} / {photos.length}
                 </motion.span>
               </AnimatePresence>
             </div>

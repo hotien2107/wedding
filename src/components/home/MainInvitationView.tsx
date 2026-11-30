@@ -11,6 +11,8 @@ import { useGuest } from '@/context/GuestContext';
 import { EnvelopeGate } from '@/components/envelope/EnvelopeGate';
 import { FlipCountdown } from '@/components/common/FlipCountdown';
 import { TopNavigation } from '@/components/common/TopNavigation';
+import { SmartWeddingImage } from '@/components/common/SmartWeddingImage';
+import { WeddingSlideshowPlayer } from '@/components/album/WeddingSlideshowPlayer';
 import {
   Calendar,
   MapPin,
@@ -38,6 +40,7 @@ export function MainInvitationView({ personalizedGuest = null, slugToken }: { pe
     setEnvelopeOpened,
     incrementPageViews,
     gatePhotos,
+    slideshow,
   } = useGuest();
   const mainHeroUrl = gatePhotos?.main?.url || COUPLE_INFO.heroImage;
 
@@ -161,15 +164,12 @@ export function MainInvitationView({ personalizedGuest = null, slugToken }: { pe
               style={{ y: heroParallaxY }}
               className="pointer-events-none absolute inset-0 -top-12 -bottom-12 z-0"
             >
-              <Image
+              <SmartWeddingImage
                 src={mainHeroUrl}
                 alt={`Ảnh cưới của ${COUPLE_INFO.groomName} và ${COUPLE_INFO.brideName}`}
-                fill
                 priority
-                placeholder="blur"
-                blurDataURL={COUPLE_INFO.heroBlur}
-                className="object-cover object-center"
-                sizes="100vw"
+                size="full"
+                className="h-full w-full object-cover object-center"
               />
             </motion.div>
 
@@ -494,17 +494,14 @@ export function MainInvitationView({ personalizedGuest = null, slugToken }: { pe
                   >
                     {/* Card Background Photo (Ảnh cổng từng sự kiện) with 1 -> 1.06 hover zoom (0.35s) */}
                     <div className="absolute inset-0 overflow-hidden">
-                      <Image
+                      <SmartWeddingImage
                         src={gatePhotos?.[event.id]?.url || event.cardImage}
                         alt={
                           gatePhotos?.[event.id]?.caption ||
                           `Ảnh cổng ${event.fullTitle} tại ${event.venueName}`
                         }
-                        fill
-                        placeholder="blur"
-                        blurDataURL={event.blurDataUrl}
-                        className="object-cover transition-transform duration-350 ease-out group-hover:scale-[1.06]"
-                        sizes="(max-width: 768px) 90vw, 440px"
+                        size="thumb"
+                        className="h-full w-full object-cover transition-transform duration-350 ease-out group-hover:scale-[1.06]"
                       />
                       {/* Lighter Event Accent Color Overlay (30%) so wedding photo is vivid and clear */}
                       <div
@@ -625,17 +622,30 @@ export function MainInvitationView({ personalizedGuest = null, slugToken }: { pe
               </div>
             )}
 
+            {/* Embedded Wedding Slideshow Section on Main Invitation Page */}
+            {slideshow && slideshow.slides.length > 0 && (
+              <div className="mt-20">
+                <div className="mb-6 text-center">
+                  <span className="invitation-kicker text-[#C97B63]">Thước Phim Kỷ Niệm</span>
+                  <h2 className="heading-section mt-2 text-[#3A322A]">
+                    Slide Ảnh Cưới {COUPLE_INFO.groomShort} &amp; {COUPLE_INFO.brideShort}
+                  </h2>
+                </div>
+                <WeddingSlideshowPlayer config={slideshow} />
+              </div>
+            )}
+
             {/* Quick Links to Album & RSVP + Wishes Wall */}
-            <div className="mt-20 grid grid-cols-1 gap-6 sm:grid-cols-2">
+            <div className="mt-16 grid grid-cols-1 gap-6 sm:grid-cols-2">
               <div className="flex flex-col justify-between rounded-2xl border border-[#D9CDB8] bg-[#F5F0E8]/70 p-6 sm:p-8">
                 <div>
                   <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#C97B63]/15 text-[#C97B63]">
                     <Images className="h-5 w-5" aria-hidden="true" />
                   </span>
-                  <h3 className="heading-card mt-4 text-[#3A322A]">Album Ảnh Cưới 3 Sự Kiện</h3>
+                  <h3 className="heading-card mt-4 text-[#3A322A]">Album Ảnh Cưới Của Chúng Mình</h3>
                   <p className="mt-2 text-sm text-[#9A8C76]">
-                    Cùng ngắm nhìn những khoảnh khắc đáng nhớ nhất của {COUPLE_INFO.groomShort} &amp;{' '}
-                    {COUPLE_INFO.brideShort} qua từng buổi lễ.
+                    Cùng ngắm nhìn bộ ảnh cưới kỷ niệm đáng nhớ nhất của {COUPLE_INFO.groomShort} &amp;{' '}
+                    {COUPLE_INFO.brideShort}.
                   </p>
                 </div>
                 <div className="mt-6">

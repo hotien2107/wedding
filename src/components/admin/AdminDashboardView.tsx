@@ -4,10 +4,17 @@ import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { WEDDING_EVENTS, EVENT_LIST, COUPLE_INFO } from '@/data/weddingData';
-import { Guest, EventId, GatePhotoKey } from '@/types/wedding';
+import { Guest, EventId, GatePhotoKey, SlideEffectType } from '@/types/wedding';
 import { TopNavigation } from '@/components/common/TopNavigation';
 import { useGuest } from '@/context/GuestContext';
-import { normalizeWeddingImageUrl, parseBatchImageUrls } from '@/lib/drive';
+import {
+  normalizeWeddingImageUrl,
+  parseBatchImageUrls,
+  isGoogleDriveFolderUrl,
+} from '@/lib/drive';
+import { SmartWeddingImage } from '@/components/common/SmartWeddingImage';
+import { WeddingSlideshowPlayer } from '@/components/album/WeddingSlideshowPlayer';
+import { BUILTIN_WEDDING_TRACKS } from '@/lib/sound';
 import {
   Users,
   Images,
@@ -35,9 +42,12 @@ import {
   Save,
   Frame,
   FileJson,
+  Film,
+  Wand2,
+  Music,
 } from 'lucide-react';
 
-type AdminTab = 'gates' | 'album' | 'guests' | 'wishes' | 'stats';
+type AdminTab = 'gates' | 'album' | 'slideshow' | 'guests' | 'wishes' | 'stats';
 
 const GATE_SLOT_META: {
   key: GatePhotoKey;
@@ -91,6 +101,14 @@ export function AdminDashboardView() {
     toggleWishApproval,
     gatePhotos,
     updateGatePhoto,
+    slideshow,
+    updateSlideshow,
+    toggleAlbumPhotoInSlideshow,
+    selectAllAlbumPhotosForSlideshow,
+    clearSlideshow,
+    addUploadedSlidePhoto,
+    addUploadedSlidePhotosBatch,
+    removeSlideItem,
     localServerFiles,
     serverSavedAt,
     isSavingServer,
@@ -104,13 +122,39 @@ export function AdminDashboardView() {
     pageViews,
   } = useGuest();
 
-  // Password Gate State (default password: "2012" or "admin")
+  // Password Gate State (persisted in sessionStorage so admin never gets kicked out on reload)
   const [unlocked, setUnlocked] = useState<boolean>(false);
   const [passwordInput, setPasswordInput] = useState<string>('');
   const [passwordError, setPasswordError] = useState<string>('');
 
   // Default to 'gates' so the owner immediately sees Ảnh cổng Nhà gái, Nhà trai, Lễ báo hỷ & Bìa chính
-  const [activeTab, setActiveTab] = useState<AdminTab>('gates');
+  const [activeTab, setActiveTabState] = useState<AdminTab>('gates');
+
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem('wedding_admin_unlocked_v2') === 'true') {
+        setUnlocked(true);
+      }
+      const savedTab = sessionStorage.getItem('wedding_admin_tab_v2') as AdminTab | null;
+      if (
+        savedTab &&
+        ['gates', 'album', 'slideshow', 'guests', 'wishes', 'stats'].includes(savedTab)
+      ) {
+        setActiveTabState(savedTab);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const setActiveTab = (tab: AdminTab) => {
+    setActiveTabState(tab);
+    try {
+      sessionStorage.setItem('wedding_admin_tab_v2', tab);
+    } catch {
+      // ignore
+    }
+  };
 
   // Local draft inputs for each of the 4 Gate Photo cards
   const [gateDrafts, setGateDrafts] = useState<
@@ -172,11 +216,10 @@ export function AdminDashboardView() {
   const [newlyAddedGuestId, setNewlyAddedGuestId] = useState<string | null>(null);
   const [copiedGuestId, setCopiedGuestId] = useState<string | null>(null);
 
-  // Album Upload (Single + Batch paths/URLs + Local File Upload) & Drag-and-Drop States
+  // Album Upload (Single + Batch paths/URLs + Local File Upload) & Drag-and-Drop States (Shared Album)
   const [uploadMode, setUploadMode] = useState<'single' | 'batch'>('single');
   const [newPhotoUrl, setNewPhotoUrl] = useState<string>('');
   const [newPhotoAlt, setNewPhotoAlt] = useState<string>('');
-  const [newPhotoEvent, setNewPhotoEvent] = useState<EventId>('nha-gai');
   const [newPhotoRatio, setNewPhotoRatio] = useState<'landscape' | 'portrait' | 'square'>('portrait');
 
   // Batch multi-line input
@@ -187,12 +230,132 @@ export function AdminDashboardView() {
   const [batchSuccessCount, setBatchSuccessCount] = useState<number | null>(null);
   const [draggedPhotoIdx, setDraggedPhotoIdx] = useState<number | null>(null);
 
+  // Slideshow Upload & Album Picker States
+  const [slideSourceTab, setSlideSourceTab] = useState<'from-album' | 'upload-new'>('from-album');
+  const [newSlideUrl, setNewSlideUrl] = useState<string>('');
+  const [newSlideCaption, setNewSlideCaption] = useState<string>('');
+  const [batchSlideUrls, setBatchSlideUrls] = useState<string>('');
+  const [slideUploadToast, setSlideUploadToast] = useState<string | null>(null);
+  const [customMusicUrlInput, setCustomMusicUrlInput] = useState<string>(
+    slideshow.musicTrack && !slideshow.musicTrack.startsWith('builtin:')
+      ? slideshow.musicTrack
+      : ''
+  );
+  const [customMusicTitleInput, setCustomMusicTitleInput] = useState<string>(
+    slideshow.musicTitle || ''
+  );
+
+  const handleUploadSlideMusicFile = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    const file = files[0];
+    const savedPaths = await uploadLocalFilesToServer(files, 'music');
+    if (savedPaths.length > 0) {
+      const musicPath = savedPaths[0];
+      const cleanTitle = file.name.replace(/\.(mp3|m4a|wav|ogg|aac)$/i, '');
+      setCustomMusicUrlInput(musicPath);
+      setCustomMusicTitleInput(cleanTitle);
+      updateSlideshow({
+        ...slideshow,
+        musicEnabled: true,
+        musicTrack: musicPath,
+        musicTitle: cleanTitle,
+      });
+      setSlideUploadToast(`Đã upload và gắn nhạc nền: ${cleanTitle}`);
+      setTimeout(() => setSlideUploadToast(null), 3000);
+    }
+    e.target.value = '';
+  };
+
+  const handleSaveCustomMusicUrl = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!customMusicUrlInput.trim()) return;
+    const normalizedPath = customMusicUrlInput.trim().startsWith('public/')
+      ? '/' + customMusicUrlInput.trim().slice('public/'.length)
+      : customMusicUrlInput.trim();
+    const title =
+      customMusicTitleInput.trim() ||
+      `Nhạc cưới ${COUPLE_INFO.groomShort} & ${COUPLE_INFO.brideShort}`;
+    updateSlideshow({
+      ...slideshow,
+      musicEnabled: true,
+      musicTrack: normalizedPath,
+      musicTitle: title,
+    });
+    setSlideUploadToast(`Đã lưu đường dẫn nhạc nền Slide: ${title}`);
+    setTimeout(() => setSlideUploadToast(null), 3000);
+  };
+
+  const handleUploadSlideFilesFromComputer = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    const savedPaths = await uploadLocalFilesToServer(files, 'slide');
+    if (savedPaths.length > 0) {
+      const added = addUploadedSlidePhotosBatch(
+        savedPaths.join('\n'),
+        newSlideCaption.trim() ||
+          `Slide cưới ${COUPLE_INFO.groomShort} & ${COUPLE_INFO.brideShort}`
+      );
+      setSlideUploadToast(`Đã upload và thêm ${added.length} ảnh vào Slide!`);
+      setTimeout(() => setSlideUploadToast(null), 3000);
+    }
+    e.target.value = '';
+  };
+
+  const handleAddSingleSlideUrl = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newSlideUrl.trim()) return;
+    addUploadedSlidePhoto(
+      newSlideUrl.trim(),
+      newSlideCaption.trim() ||
+        `Khoảnh khắc ${COUPLE_INFO.groomShort} & ${COUPLE_INFO.brideShort}`
+    );
+    setNewSlideUrl('');
+    setNewSlideCaption('');
+    setSlideUploadToast('Đã thêm 1 ảnh mới vào Slide trình chiếu!');
+    setTimeout(() => setSlideUploadToast(null), 2500);
+  };
+
+  const handleAddBatchSlideUrls = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!batchSlideUrls.trim()) return;
+    const added = addUploadedSlidePhotosBatch(
+      batchSlideUrls,
+      newSlideCaption.trim() ||
+        `Slide cưới ${COUPLE_INFO.groomShort} & ${COUPLE_INFO.brideShort}`
+    );
+    setBatchSlideUrls('');
+    setSlideUploadToast(`Đã thêm ${added.length} ảnh vào Slide trình chiếu!`);
+    setTimeout(() => setSlideUploadToast(null), 2500);
+  };
+
+  const handleMoveSlideOrder = (index: number, direction: -1 | 1) => {
+    const targetIdx = index + direction;
+    if (targetIdx < 0 || targetIdx >= slideshow.slides.length) return;
+    const copy = [...slideshow.slides];
+    const [moved] = copy.splice(index, 1);
+    copy.splice(targetIdx, 0, moved);
+    updateSlideshow({
+      ...slideshow,
+      slides: copy.map((s, idx) => ({ ...s, order: idx + 1 })),
+    });
+  };
+
   const handlePasswordSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const cleaned = passwordInput.trim().toLowerCase();
     if (cleaned === '2012' || cleaned === 'admin' || cleaned === 'damcuoi') {
       setUnlocked(true);
       setPasswordError('');
+      try {
+        sessionStorage.setItem('wedding_admin_unlocked_v2', 'true');
+      } catch {
+        // ignore
+      }
     } else {
       setPasswordError('Mật khẩu chưa đúng. Nhập "2012" hoặc "admin".');
     }
@@ -249,8 +412,7 @@ export function AdminDashboardView() {
       const added = addPhotosBatch(
         savedPaths.join('\n'),
         newPhotoAlt.trim() ||
-          `Ảnh cưới ${WEDDING_EVENTS[newPhotoEvent].name} – ${COUPLE_INFO.groomShort} & ${COUPLE_INFO.brideShort}`,
-        newPhotoEvent,
+          `Ảnh cưới ${COUPLE_INFO.groomShort} & ${COUPLE_INFO.brideShort}`,
         newPhotoRatio
       );
       setBatchSuccessCount(added.length);
@@ -277,8 +439,7 @@ export function AdminDashboardView() {
     addPhoto(
       newPhotoUrl.trim(),
       newPhotoAlt.trim() ||
-        `Khoảnh khắc ${WEDDING_EVENTS[newPhotoEvent].name} – ${COUPLE_INFO.groomShort} & ${COUPLE_INFO.brideShort}`,
-      newPhotoEvent,
+        `Ảnh cưới ${COUPLE_INFO.groomShort} & ${COUPLE_INFO.brideShort}`,
       newPhotoRatio
     );
     setNewPhotoUrl('');
@@ -294,7 +455,6 @@ export function AdminDashboardView() {
     const added = addPhotosBatch(
       batchDriveUrls,
       batchAltPrefix.trim() || `Ảnh cưới ${COUPLE_INFO.groomShort} & ${COUPLE_INFO.brideShort}`,
-      newPhotoEvent,
       newPhotoRatio
     );
     setBatchDriveUrls('');
@@ -304,11 +464,6 @@ export function AdminDashboardView() {
 
   const handleTogglePhotoVisible = (photoId: string) => {
     const updated = photos.map((p) => (p.id === photoId ? { ...p, visible: !p.visible } : p));
-    updatePhotos(updated);
-  };
-
-  const handleChangePhotoEvent = (photoId: string, eventId: EventId) => {
-    const updated = photos.map((p) => (p.id === photoId ? { ...p, eventId } : p));
     updatePhotos(updated);
   };
 
@@ -508,7 +663,7 @@ export function AdminDashboardView() {
                 {COUPLE_INFO.groomShort} &amp; {COUPLE_INFO.brideShort}
               </h1>
               <p className="mt-0.5 text-[11px] text-[#9A8C76]">
-                Lưu trực tiếp vào <code>src/data/photosConfig.json</code>
+                Lưu trực tiếp vào <code>data/photosConfig.json</code>
               </p>
             </div>
 
@@ -516,6 +671,12 @@ export function AdminDashboardView() {
               {[
                 { id: 'gates', label: 'Ảnh cổng 3 lễ & Bìa', icon: Frame, count: 4 },
                 { id: 'album', label: 'Album ảnh cưới', icon: Images, count: photos.length },
+                {
+                  id: 'slideshow',
+                  label: 'Slide ảnh cưới (Hiệu ứng)',
+                  icon: Film,
+                  count: slideshow.slides.length,
+                },
                 { id: 'guests', label: 'Link khách mời riêng', icon: Users, count: guests.length },
                 { id: 'wishes', label: 'Duyệt lời chúc', icon: MessageSquareHeart, count: wishes.length },
                 { id: 'stats', label: 'Thống kê & File JSON', icon: BarChart3 },
@@ -586,7 +747,7 @@ export function AdminDashboardView() {
                     </h2>
                     <p className="mt-1 text-xs sm:text-sm text-[#9A8C76]">
                       Không cần server backend riêng — chính React/Next.js lưu toàn bộ đường dẫn ảnh của bạn vào file{' '}
-                      <code className="font-semibold text-[#C97B63]">src/data/photosConfig.json</code> và phục vụ file ảnh tĩnh từ thư mục{' '}
+                      <code className="font-semibold text-[#C97B63]">data/photosConfig.json</code> và phục vụ file ảnh tĩnh từ thư mục{' '}
                       <code className="font-semibold text-[#C97B63]">public/photos/</code>.
                     </p>
                   </div>
@@ -661,12 +822,12 @@ export function AdminDashboardView() {
                             style={{ borderColor: meta.accentColor }}
                             className="relative h-44 w-32 shrink-0 overflow-hidden rounded-xl border-2 bg-white shadow-sm"
                           >
-                            <Image
+                            <SmartWeddingImage
                               src={previewNormalized.url || slot.url}
                               alt={slot.label}
-                              fill
-                              className="object-cover"
-                              sizes="160px"
+                              size="thumb"
+                              showErrorHint
+                              className="h-full w-full object-cover"
                             />
                           </div>
 
@@ -817,18 +978,18 @@ export function AdminDashboardView() {
             </div>
           )}
 
-          {/* TAB 2: QUẢN LÝ ĐƯỜNG DẪN ẢNH ALBUM CƯỚI (3 SỰ KIỆN) */}
+          {/* TAB 2: QUẢN LÝ ĐƯỜNG DẪN ẢNH ALBUM CƯỚI CHUNG */}
           {activeTab === 'album' && (
             <div className="space-y-6">
               <div className="rounded-2xl border border-[#D9CDB8] bg-[#FFFDF9] p-6 shadow-sm">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#D9CDB8]/60 pb-4">
                   <div>
                     <h2 className="heading-card text-xl text-[#3A322A]">
-                      Quản Lý Đường Dẫn Ảnh Album Cưới (Nhà Gái • Nhà Trai • Báo Hỷ)
+                      Quản Lý Đường Dẫn Album Ảnh Cưới Chung ({COUPLE_INFO.groomShort} &amp; {COUPLE_INFO.brideShort})
                     </h2>
                     <p className="mt-1 text-xs sm:text-sm text-[#9A8C76]">
-                      Lưu danh sách đường dẫn file ảnh (<code>/photos/...</code> hoặc link Google Drive) trực tiếp vào{' '}
-                      <code>src/data/photosConfig.json</code> trên React server.
+                      Album ảnh cưới dùng chung cho cả đám cưới (không chia lẻ theo từng lễ). Đường dẫn lưu trực tiếp vào{' '}
+                      <code>data/photosConfig.json</code> trên React server.
                     </p>
                   </div>
 
@@ -861,37 +1022,11 @@ export function AdminDashboardView() {
                   </div>
                 </div>
 
-                {/* Common Event & Aspect Ratio Selectors */}
-                <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-12 items-end">
-                  <div className="sm:col-span-5">
+                {/* Aspect Ratio Selector + Multiple Local File Picker */}
+                <div className="mt-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                  <div>
                     <span className="block text-xs font-semibold text-[#3A322A] mb-1.5">
-                      1. Chọn sự kiện cho ảnh sắp thêm:
-                    </span>
-                    <div className="flex flex-wrap gap-2">
-                      {EVENT_LIST.map((ev) => {
-                        const selected = newPhotoEvent === ev.id;
-                        return (
-                          <button
-                            key={ev.id}
-                            type="button"
-                            onClick={() => setNewPhotoEvent(ev.id)}
-                            style={{
-                              backgroundColor: selected ? ev.accentColor : '#F5F0E8',
-                              borderColor: selected ? ev.accentDark : '#D9CDB8',
-                            }}
-                            className="rounded-xl border px-3 py-2 text-xs font-semibold text-[#3A322A] transition"
-                          >
-                            {selected ? '✓ ' : ''}
-                            {ev.name}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div className="sm:col-span-4">
-                    <span className="block text-xs font-semibold text-[#3A322A] mb-1.5">
-                      2. Khung tỉ lệ hiển thị:
+                      Khung tỉ lệ hiển thị cho ảnh sắp thêm:
                     </span>
                     <div className="flex flex-wrap gap-2">
                       {[
@@ -905,7 +1040,7 @@ export function AdminDashboardView() {
                           onClick={() =>
                             setNewPhotoRatio(ratio.id as 'landscape' | 'portrait' | 'square')
                           }
-                          className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                          className={`rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
                             newPhotoRatio === ratio.id
                               ? 'border-[#3A322A] bg-[#3A322A] text-white'
                               : 'border-[#D9CDB8] bg-[#F5F0E8] text-[#3A322A]'
@@ -918,10 +1053,10 @@ export function AdminDashboardView() {
                   </div>
 
                   {/* Quick Upload Multiple Files from Computer into public/photos/ */}
-                  <div className="sm:col-span-3">
-                    <label className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#3A322A] bg-[#F5F0E8] px-3 py-2 text-xs font-semibold text-[#3A322A] transition hover:bg-[#3A322A] hover:text-white">
+                  <div>
+                    <label className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#3A322A] bg-[#F5F0E8] px-4 py-2.5 text-xs font-semibold text-[#3A322A] transition hover:bg-[#3A322A] hover:text-white">
                       <FolderOpen className="h-4 w-4" />
-                      <span>Chọn nhiều file từ máy</span>
+                      <span>Chọn nhiều file ảnh từ máy (Lưu vào public/photos)</span>
                       <input
                         type="file"
                         accept="image/*"
@@ -979,9 +1114,10 @@ export function AdminDashboardView() {
                     {singlePreview && (
                       <div className="flex items-center gap-4 rounded-xl border border-[#8A9A7B]/50 bg-[#F4F7F2] p-3">
                         <div className="relative h-16 w-20 shrink-0 overflow-hidden rounded-lg border border-[#D9CDB8] bg-white">
-                          <img
+                          <SmartWeddingImage
                             src={singlePreview.thumbUrl}
                             alt="Xem trước ảnh"
+                            size="thumb"
                             className="h-full w-full object-cover"
                           />
                         </div>
@@ -989,7 +1125,9 @@ export function AdminDashboardView() {
                           <div className="flex items-center gap-2 font-semibold text-[#3A322A]">
                             <CheckCircle2 className="h-4 w-4 text-[#5E6E50]" />
                             <span>
-                              {singlePreview.isLocalPath
+                              {singlePreview.isDriveFolder
+                                ? '⚠️ Bạn đang dán link THƯ MỤC Google Drive! Hãy copy link của từng file ảnh bên trong thư mục.'
+                                : singlePreview.isLocalPath
                                 ? `Đường dẫn file tĩnh trên React Server: ${singlePreview.url}`
                                 : singlePreview.isGoogleDrive
                                 ? `Đã nhận diện Google Drive ID: ${singlePreview.driveFileId}`
@@ -1019,6 +1157,33 @@ export function AdminDashboardView() {
                         onChange={(e) => setBatchDriveUrls(e.target.value)}
                         className="mt-1 w-full rounded-xl border border-[#D9CDB8] bg-white p-3.5 font-mono text-xs text-[#3A322A]"
                       />
+                      {isGoogleDriveFolderUrl(batchDriveUrls) && (
+                        <p className="mt-1.5 text-xs font-semibold text-[#B23A2E]">
+                          ⚠️ Phát hiện link THƯ MỤC Google Drive (<code>/drive/folders/...</code>). Trình duyệt chỉ hiển thị được link của FILE ảnh (<code>/file/d/...</code>) đã bật quyền &ldquo;Bất kỳ ai có đường liên kết&rdquo;.
+                        </p>
+                      )}
+                      {batchPreviewList.length > 0 && (
+                        <div className="mt-3 rounded-xl border border-[#8A9A7B]/50 bg-[#F4F7F2] p-3">
+                          <p className="text-xs font-semibold text-[#3A322A]">
+                            Xem trước {batchPreviewList.length} đường dẫn ảnh vừa dán:
+                          </p>
+                          <div className="mt-2 flex items-center gap-2 overflow-x-auto pb-1">
+                            {batchPreviewList.map((item, idx) => (
+                              <div
+                                key={item.url + idx}
+                                className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border border-[#D9CDB8] bg-white"
+                              >
+                                <SmartWeddingImage
+                                  src={item.thumbUrl}
+                                  alt={`Preview ${idx + 1}`}
+                                  size="thumb"
+                                  className="h-full w-full object-cover"
+                                />
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </div>
 
                     <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
@@ -1051,15 +1216,14 @@ export function AdminDashboardView() {
 
                 {batchSuccessCount !== null && (
                   <p className="mt-3 text-xs font-semibold text-[#5E6E50]">
-                    ✨ Đã lưu thành công {batchSuccessCount} đường dẫn ảnh vào <code>src/data/photosConfig.json</code>!
+                    ✨ Đã lưu thành công {batchSuccessCount} đường dẫn ảnh vào <code>data/photosConfig.json</code>!
                   </p>
                 )}
               </div>
 
-              {/* Photo Grid with Reorder, Event Re-assignment, Aspect Ratio & Delete */}
+              {/* Photo Grid with Reorder, Aspect Ratio & Delete (Shared Album) */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {photos.map((photo, idx) => {
-                  const ev = WEDDING_EVENTS[photo.eventId];
                   return (
                     <div
                       key={photo.id}
@@ -1079,18 +1243,15 @@ export function AdminDashboardView() {
                       }`}
                     >
                       <div className="relative h-48 w-full overflow-hidden rounded-xl bg-[#F5F0E8]">
-                        <Image
-                          src={photo.thumbUrl}
+                        <SmartWeddingImage
+                          src={photo.thumbUrl || photo.url}
                           alt={photo.alt}
-                          fill
-                          className="object-cover"
-                          sizes="320px"
+                          size="thumb"
+                          showErrorHint
+                          className="h-full w-full object-cover"
                         />
-                        <span
-                          style={{ backgroundColor: ev?.accentColor }}
-                          className="absolute left-2.5 top-2.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-[#3A322A] shadow"
-                        >
-                          #{idx + 1} • {ev?.name}
+                        <span className="absolute left-2.5 top-2.5 rounded-full bg-[#3A322A]/85 px-2.5 py-0.5 text-[11px] font-semibold text-[#FFFDF9] shadow backdrop-blur-sm">
+                          Ảnh #{idx + 1}
                         </span>
                       </div>
 
@@ -1104,19 +1265,6 @@ export function AdminDashboardView() {
                       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#D9CDB8]/50 pt-3">
                         <div className="flex items-center gap-1.5">
                           <select
-                            aria-label={`Chọn sự kiện cho ảnh ${photo.alt}`}
-                            value={photo.eventId}
-                            onChange={(e) =>
-                              handleChangePhotoEvent(photo.id, e.target.value as EventId)
-                            }
-                            className="rounded-lg border border-[#D9CDB8] bg-[#F5F0E8] px-2 py-1 text-xs font-medium text-[#3A322A]"
-                          >
-                            <option value="nha-gai">Nhà gái</option>
-                            <option value="nha-trai">Nhà trai</option>
-                            <option value="bao-hy">Báo hỷ</option>
-                          </select>
-
-                          <select
                             aria-label={`Chọn tỉ lệ khung cho ảnh ${photo.alt}`}
                             value={photo.aspectRatio}
                             onChange={(e) =>
@@ -1125,11 +1273,11 @@ export function AdminDashboardView() {
                                 e.target.value as 'landscape' | 'portrait' | 'square'
                               )
                             }
-                            className="rounded-lg border border-[#D9CDB8] bg-[#F5F0E8] px-2 py-1 text-xs font-medium text-[#3A322A]"
+                            className="rounded-lg border border-[#D9CDB8] bg-[#F5F0E8] px-2.5 py-1 text-xs font-medium text-[#3A322A]"
                           >
-                            <option value="landscape">Ngang</option>
-                            <option value="portrait">Dọc</option>
-                            <option value="square">Vuông</option>
+                            <option value="portrait">Khung Dọc (3:4)</option>
+                            <option value="landscape">Khung Ngang (4:3)</option>
+                            <option value="square">Khung Vuông (1:1)</option>
                           </select>
                         </div>
 
@@ -1181,6 +1329,539 @@ export function AdminDashboardView() {
                     </div>
                   );
                 })}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2B: TẠO & UPLOAD SLIDE ẢNH CƯỚI (CHỌN TỪ ALBUM + UPLOAD RIÊNG + HIỆU ỨNG) */}
+          {activeTab === 'slideshow' && (
+            <div className="space-y-6">
+              {/* 1. Live Preview of Animated Wedding Slideshow */}
+              <div className="rounded-2xl border border-[#D9CDB8] bg-[#FFFDF9] p-5 sm:p-6 shadow-sm">
+                <div className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#C97B63]/15 px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#C97B63]">
+                      <Wand2 className="h-3.5 w-3.5" />
+                      <span>Trình Chiếu &amp; Hiệu Ứng Tự Động</span>
+                    </span>
+                    <h2 className="heading-card mt-2 text-xl text-[#3A322A]">
+                      Xem Trước Slide Ảnh Cưới ({slideshow.slides.length} ảnh đang phát)
+                    </h2>
+                  </div>
+
+                  {/* Quick Effect & Speed Config */}
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <select
+                      aria-label="Chọn hiệu ứng chuyển cảnh mặc định"
+                      value={slideshow.effect}
+                      onChange={(e) =>
+                        updateSlideshow({
+                          ...slideshow,
+                          effect: e.target.value as SlideEffectType,
+                        })
+                      }
+                      className="rounded-xl border border-[#D9CDB8] bg-[#F5F0E8] px-3 py-2 text-xs font-semibold text-[#3A322A]"
+                    >
+                      <option value="auto-mix">✨ Tự động phối đa hiệu ứng (Auto Mix)</option>
+                      <option value="ken-burns">🎬 Điện ảnh Ken Burns (Zoom &amp; Pan)</option>
+                      <option value="romantic-glow">🌸 Hòa sáng lãng mạn (Blur Glow)</option>
+                      <option value="flip-3d">📖 Lật trang Album 3D (3D Flip)</option>
+                      <option value="glide">🎞️ Trượt nghệ thuật (Artistic Glide)</option>
+                    </select>
+
+                    <select
+                      aria-label="Chọn thời gian chuyển mỗi slide"
+                      value={slideshow.durationMs}
+                      onChange={(e) =>
+                        updateSlideshow({
+                          ...slideshow,
+                          durationMs: Number(e.target.value),
+                        })
+                      }
+                      className="rounded-xl border border-[#D9CDB8] bg-[#F5F0E8] px-3 py-2 text-xs font-semibold text-[#3A322A]"
+                    >
+                      <option value={3200}>Tốc độ: Nhanh (3.2 giây/ảnh)</option>
+                      <option value={4500}>Tốc độ: Vừa phải (4.5 giây/ảnh)</option>
+                      <option value={6000}>Tốc độ: Chậm lãng mạn (6 giây/ảnh)</option>
+                    </select>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateSlideshow({
+                          ...slideshow,
+                          showPetalsAndSparkles: !slideshow.showPetalsAndSparkles,
+                        })
+                      }
+                      className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                        slideshow.showPetalsAndSparkles
+                          ? 'border-[#D4AF6A] bg-[#FCF9F2] text-[#3A322A]'
+                          : 'border-[#D9CDB8] bg-white text-[#9A8C76]'
+                      }`}
+                    >
+                      {slideshow.showPetalsAndSparkles ? '✨ Đang bật hạt sáng Bokeh' : 'Hạt sáng Bokeh: Tắt'}
+                    </button>
+                  </div>
+                </div>
+
+                <WeddingSlideshowPlayer
+                  config={slideshow}
+                  compact
+                  editable
+                  onEffectChange={(eff) =>
+                    updateSlideshow({
+                      ...slideshow,
+                      effect: eff,
+                    })
+                  }
+                />
+              </div>
+
+              {/* 1B. CẤU HÌNH NHẠC NỀN SLIDE ẢNH CƯỚI (Giai điệu có sẵn + Upload file MP3/M4A) */}
+              <div className="rounded-2xl border border-[#D9CDB8] bg-[#FFFDF9] p-6 shadow-sm">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#D9CDB8]/60 pb-4">
+                  <div className="flex items-start gap-3">
+                    <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#D4AF6A]/20 text-[#9E7B3B]">
+                      <Music className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <h3 className="heading-card text-lg font-semibold text-[#3A322A]">
+                        Nhạc Nền Cho Slide Ảnh Cưới
+                      </h3>
+                      <p className="mt-0.5 text-xs text-[#9A8C76]">
+                        Chọn giai điệu cưới lãng mạn có sẵn hoặc upload file nhạc <code>.mp3 / .m4a</code> của bạn lên React Server (<code>public/photos/music-...</code>).
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateSlideshow({
+                        ...slideshow,
+                        musicEnabled: slideshow.musicEnabled === false ? true : false,
+                      })
+                    }
+                    className={`inline-flex shrink-0 items-center gap-2 rounded-xl border px-4 py-2 text-xs font-semibold transition ${
+                      slideshow.musicEnabled !== false
+                        ? 'border-[#8A9A7B] bg-[#F4F7F2] text-[#3A322A]'
+                        : 'border-[#D9CDB8] bg-[#F5F0E8] text-[#9A8C76]'
+                    }`}
+                  >
+                    <Music className="h-3.5 w-3.5" />
+                    <span>
+                      {slideshow.musicEnabled !== false
+                        ? '✓ Nhạc nền Slide: Đang Bật'
+                        : 'Nhạc nền Slide: Đang Tắt'}
+                    </span>
+                  </button>
+                </div>
+
+                {/* A. Choose from 3 Built-in Wedding Melodies */}
+                <div className="mt-5">
+                  <span className="block text-xs font-semibold text-[#3A322A] mb-2.5">
+                    1. Chọn nhanh Giai Điệu Cưới Lãng Mạn Có Sẵn (Phát ngay không cần file ngoài):
+                  </span>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    {BUILTIN_WEDDING_TRACKS.map((track) => {
+                      const isSelected =
+                        (slideshow.musicTrack || 'builtin:canon-in-d') === track.id;
+                      return (
+                        <button
+                          key={track.id}
+                          type="button"
+                          onClick={() =>
+                            updateSlideshow({
+                              ...slideshow,
+                              musicEnabled: true,
+                              musicTrack: track.id,
+                              musicTitle: track.title,
+                            })
+                          }
+                          className={`flex flex-col justify-between rounded-2xl border-2 p-3.5 text-left transition ${
+                            isSelected
+                              ? 'border-[#C97B63] bg-[#FDF8F5] shadow-sm'
+                              : 'border-[#D9CDB8] bg-white hover:bg-[#F5F0E8]/50'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#3A322A]">
+                              <Music className="h-3.5 w-3.5 text-[#C97B63]" />
+                              <span>{track.title}</span>
+                            </span>
+                            {isSelected && (
+                              <span className="rounded-full bg-[#C97B63] px-2 py-0.5 text-[10px] font-bold text-white">
+                                Đang chọn
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-1.5 text-[11px] text-[#9A8C76]">
+                            {track.description}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* B. Upload Custom MP3 / M4A File OR Paste Audio File Path */}
+                <div className="mt-5 grid grid-cols-1 gap-4 border-t border-[#D9CDB8]/60 pt-5 lg:grid-cols-12">
+                  <div className="lg:col-span-5 rounded-2xl border border-[#D4AF6A]/60 bg-[#FCF9F2] p-4 flex flex-col justify-between">
+                    <div>
+                      <span className="text-xs font-bold uppercase tracking-wider text-[#9E7B3B]">
+                        2. Upload Bài Hát Cưới Từ Máy Tính (.MP3 / .M4A)
+                      </span>
+                      <p className="mt-1 text-xs text-[#3A322A]/85">
+                        Chọn file nhạc nền từ máy tính, React server sẽ lưu vào <code>public/photos/music-...mp3</code> và gắn làm nhạc nền cho Slide.
+                      </p>
+                    </div>
+                    <label className="mt-3 inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#3A322A] px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#C97B63]">
+                      <UploadCloud className="h-4 w-4" />
+                      <span>Chọn file nhạc (.mp3, .m4a, .wav) từ máy</span>
+                      <input
+                        type="file"
+                        accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac"
+                        onChange={(e) => void handleUploadSlideMusicFile(e)}
+                        className="sr-only"
+                      />
+                    </label>
+                  </div>
+
+                  <form
+                    onSubmit={handleSaveCustomMusicUrl}
+                    className="lg:col-span-7 rounded-2xl border border-[#D9CDB8] bg-[#F5F0E8]/50 p-4 space-y-3"
+                  >
+                    <span className="block text-xs font-semibold text-[#3A322A]">
+                      Hoặc nhập đường dẫn file nhạc nền trong project (VD: <code>/photos/nhac-cuoi.mp3</code>)
+                    </span>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+                      <div className="sm:col-span-6">
+                        <input
+                          type="text"
+                          placeholder="/photos/music-beautiful-in-white.mp3"
+                          value={customMusicUrlInput}
+                          onChange={(e) => setCustomMusicUrlInput(e.target.value)}
+                          className="w-full rounded-xl border border-[#D9CDB8] bg-white px-3 py-2 text-xs text-[#3A322A]"
+                        />
+                      </div>
+                      <div className="sm:col-span-6 flex gap-2">
+                        <input
+                          type="text"
+                          placeholder="Tên bài hát hiển thị (VD: Beautiful In White)"
+                          value={customMusicTitleInput}
+                          onChange={(e) => setCustomMusicTitleInput(e.target.value)}
+                          className="w-full rounded-xl border border-[#D9CDB8] bg-white px-3 py-2 text-xs text-[#3A322A]"
+                        />
+                        <button
+                          type="submit"
+                          className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#C97B63] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#3A322A]"
+                        >
+                          <Save className="h-3.5 w-3.5" />
+                          <span>Lưu nhạc</span>
+                        </button>
+                      </div>
+                    </div>
+                    <p className="text-[11px] text-[#9A8C76]">
+                      Bài nhạc đang gắn với Slide:{' '}
+                      <strong className="text-[#3A322A]">
+                        {slideshow.musicTitle || 'Canon in D – Piano & Strings Lãng Mạn'}
+                      </strong>{' '}
+                      (<code>{slideshow.musicTrack || 'builtin:canon-in-d'}</code>)
+                    </p>
+                  </form>
+                </div>
+              </div>
+
+              {/* 2. Builder Panel: Choose from Existing Album Photos OR Upload Dedicated Slide Photos */}
+              <div className="rounded-2xl border border-[#D9CDB8] bg-[#FFFDF9] p-6 shadow-sm">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#D9CDB8]/60 pb-4">
+                  <div>
+                    <h3 className="heading-card text-lg font-semibold text-[#3A322A]">
+                      Nguồn Ảnh Đưa Vào Slide Trình Chiếu
+                    </h3>
+                    <p className="mt-0.5 text-xs text-[#9A8C76]">
+                      Bạn có thể kết hợp cả 2 cách: bấm chọn trực tiếp các ảnh có sẵn trong Album hoặc upload thêm ảnh Slide riêng.
+                    </p>
+                  </div>
+
+                  <div className="inline-flex shrink-0 rounded-xl border border-[#D9CDB8] bg-[#F5F0E8] p-1">
+                    <button
+                      type="button"
+                      onClick={() => setSlideSourceTab('from-album')}
+                      className={`flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+                        slideSourceTab === 'from-album'
+                          ? 'bg-[#3A322A] text-white shadow-sm'
+                          : 'text-[#3A322A] hover:bg-white/60'
+                      }`}
+                    >
+                      <Images className="h-3.5 w-3.5" />
+                      <span>Cách 1: Chọn từ Album ({photos.length} ảnh)</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSlideSourceTab('upload-new')}
+                      className={`flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+                        slideSourceTab === 'upload-new'
+                          ? 'bg-[#C97B63] text-white shadow-sm'
+                          : 'text-[#3A322A] hover:bg-white/60'
+                      }`}
+                    >
+                      <UploadCloud className="h-3.5 w-3.5" />
+                      <span>Cách 2: Upload Slide ảnh riêng</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* MODE 1: PICK PHOTOS DIRECTLY FROM EXISTING ALBUM */}
+                {slideSourceTab === 'from-album' ? (
+                  <div className="mt-5">
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                      <p className="text-xs sm:text-sm text-[#3A322A]">
+                        Bấm vào từng ảnh bên dưới để <strong>đưa vào Slide</strong> hoặc <strong>bỏ khỏi Slide</strong>:
+                      </p>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={selectAllAlbumPhotosForSlideshow}
+                          className="rounded-xl bg-[#3A322A] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#C97B63]"
+                        >
+                          ✓ Chọn toàn bộ ảnh Album
+                        </button>
+                        <button
+                          type="button"
+                          onClick={clearSlideshow}
+                          className="rounded-xl border border-[#D9CDB8] bg-[#F5F0E8] px-3.5 py-2 text-xs font-semibold text-[#3A322A] transition hover:bg-white"
+                        >
+                          Xóa trống Slide
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+                      {photos.map((photo) => {
+                        const slideIndex = slideshow.slides.findIndex(
+                          (s) => s.albumPhotoId === photo.id || s.url === photo.url
+                        );
+                        const isSelected = slideIndex >= 0;
+
+                        return (
+                          <button
+                            key={photo.id}
+                            type="button"
+                            onClick={() => toggleAlbumPhotoInSlideshow(photo)}
+                            className={`group relative flex flex-col overflow-hidden rounded-2xl border-2 p-2 text-left transition ${
+                              isSelected
+                                ? 'border-[#C97B63] bg-[#FDF8F5] shadow-md ring-2 ring-[#C97B63]/30'
+                                : 'border-[#D9CDB8] bg-white opacity-80 hover:opacity-100'
+                            }`}
+                          >
+                            <div className="relative h-32 w-full overflow-hidden rounded-xl bg-[#F5F0E8]">
+                              <SmartWeddingImage
+                                src={photo.thumbUrl || photo.url}
+                                alt={photo.alt}
+                                size="thumb"
+                                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                              />
+                              {isSelected ? (
+                                <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-[#C97B63] px-2.5 py-0.5 text-[11px] font-bold text-white shadow">
+                                  <Check className="h-3 w-3" />
+                                  <span>Slide #{slideIndex + 1}</span>
+                                </span>
+                              ) : (
+                                <span className="absolute left-2 top-2 rounded-full bg-black/50 px-2.5 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm">
+                                  + Chọn vào Slide
+                                </span>
+                              )}
+                            </div>
+                            <p className="mt-2 line-clamp-1 text-xs font-medium text-[#3A322A]">
+                              {photo.alt}
+                            </p>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : (
+                  /* MODE 2: UPLOAD DEDICATED SLIDE PHOTOS FROM COMPUTER OR URL/GOOGLE DRIVE */
+                  <div className="mt-5 space-y-5">
+                    <div className="rounded-2xl border border-[#D4AF6A]/60 bg-[#FCF9F2] p-4">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                          <h4 className="text-sm font-semibold text-[#3A322A]">
+                            Upload File Ảnh Slide Trực Tiếp Từ Máy Tính
+                          </h4>
+                          <p className="mt-0.5 text-xs text-[#9A8C76]">
+                            Chọn 1 hoặc nhiều ảnh từ máy tính — React server sẽ tự lưu vào <code>public/photos/slide-...</code> và thêm ngay vào Slide kèm hiệu ứng.
+                          </p>
+                        </div>
+
+                        <label className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#3A322A] px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#C97B63]">
+                          <UploadCloud className="h-4 w-4" />
+                          <span>Chọn file ảnh Slide từ máy</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            multiple
+                            onChange={(e) => void handleUploadSlideFilesFromComputer(e)}
+                            className="sr-only"
+                          />
+                        </label>
+                      </div>
+                    </div>
+
+                    {/* Single Slide Path / Google Drive URL Input */}
+                    <form onSubmit={handleAddSingleSlideUrl} className="grid grid-cols-1 gap-4 sm:grid-cols-12">
+                      <div className="sm:col-span-6">
+                        <label htmlFor="slide-url-input" className="block text-xs font-semibold text-[#3A322A]">
+                          Hoặc dán đường dẫn ảnh Slide (<code>/photos/...</code> hoặc link Google Drive)
+                        </label>
+                        <input
+                          id="slide-url-input"
+                          type="text"
+                          required
+                          placeholder="VD: /photos/slide-01.jpg hoặc link Google Drive"
+                          value={newSlideUrl}
+                          onChange={(e) => setNewSlideUrl(e.target.value)}
+                          className="mt-1 w-full rounded-xl border border-[#D9CDB8] bg-white px-3.5 py-2.5 text-sm"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-6">
+                        <label htmlFor="slide-caption-input" className="block text-xs font-semibold text-[#3A322A]">
+                          Lời đề tựa hiển thị trên Slide
+                        </label>
+                        <div className="mt-1 flex gap-2">
+                          <input
+                            id="slide-caption-input"
+                            type="text"
+                            placeholder={`Khoảnh khắc ${COUPLE_INFO.groomShort} & ${COUPLE_INFO.brideShort}...`}
+                            value={newSlideCaption}
+                            onChange={(e) => setNewSlideCaption(e.target.value)}
+                            className="w-full rounded-xl border border-[#D9CDB8] bg-white px-3.5 py-2.5 text-sm"
+                          />
+                          <button
+                            type="submit"
+                            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#C97B63] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#3A322A]"
+                          >
+                            <Plus className="h-4 w-4" />
+                            <span>Thêm vào Slide</span>
+                          </button>
+                        </div>
+                      </div>
+                    </form>
+
+                    {/* Batch Slide Paths / Google Drive URLs */}
+                    <form onSubmit={handleAddBatchSlideUrls} className="space-y-3 border-t border-[#D9CDB8]/60 pt-4">
+                      <label htmlFor="batch-slide-urls" className="block text-xs font-semibold text-[#3A322A]">
+                        Hoặc dán hàng loạt nhiều link ảnh cho Slide (mỗi dòng 1 link)
+                      </label>
+                      <textarea
+                        id="batch-slide-urls"
+                        rows={3}
+                        placeholder={`/photos/slide-01.jpg\n/photos/slide-02.jpg\nhttps://drive.google.com/file/d/...`}
+                        value={batchSlideUrls}
+                        onChange={(e) => setBatchSlideUrls(e.target.value)}
+                        className="w-full rounded-xl border border-[#D9CDB8] bg-white p-3 font-mono text-xs"
+                      />
+                      <div className="flex justify-end">
+                        <button
+                          type="submit"
+                          disabled={!batchSlideUrls.trim()}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#3A322A] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#C97B63] disabled:opacity-50"
+                        >
+                          <Save className="h-3.5 w-3.5" />
+                          <span>Đưa loạt ảnh này vào Slide</span>
+                        </button>
+                      </div>
+                    </form>
+
+                    {slideUploadToast && (
+                      <p className="text-xs font-semibold text-[#5E6E50]">✨ {slideUploadToast}</p>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* 3. Current Slideshow Sequence & Caption Editor */}
+              <div className="rounded-2xl border border-[#D9CDB8] bg-[#FFFDF9] p-6 shadow-sm">
+                <h3 className="heading-card text-lg font-semibold text-[#3A322A]">
+                  Thứ Tự Các Ảnh Đang Có Trong Slide ({slideshow.slides.length} ảnh)
+                </h3>
+                <p className="mt-0.5 text-xs text-[#9A8C76]">
+                  Sắp xếp thứ tự xuất hiện hoặc sửa lời đề tựa cho từng khung hình Slide.
+                </p>
+
+                <div className="mt-4 space-y-2.5">
+                  {slideshow.slides.map((slide, idx) => (
+                    <div
+                      key={slide.id}
+                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-[#D9CDB8] bg-[#F5F0E8]/50 p-3"
+                    >
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#3A322A] text-xs font-bold text-white">
+                          {idx + 1}
+                        </span>
+                        <div className="relative h-14 w-20 shrink-0 overflow-hidden rounded-xl border border-[#D9CDB8] bg-white">
+                          <SmartWeddingImage
+                            src={slide.thumbUrl || slide.url}
+                            alt={slide.caption}
+                            size="thumb"
+                            className="h-full w-full object-cover"
+                          />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <input
+                            type="text"
+                            aria-label={`Chú thích cho slide ${idx + 1}`}
+                            value={slide.caption}
+                            onChange={(e) => {
+                              const nextSlides = slideshow.slides.map((s) =>
+                                s.id === slide.id ? { ...s, caption: e.target.value } : s
+                              );
+                              updateSlideshow({ ...slideshow, slides: nextSlides });
+                            }}
+                            className="w-full rounded-lg border border-[#D9CDB8] bg-white px-2.5 py-1.5 text-xs font-medium text-[#3A322A]"
+                          />
+                          <div className="mt-1 flex items-center gap-2 text-[10px] text-[#9A8C76]">
+                            <span className="rounded bg-white px-1.5 py-0.5 font-semibold text-[#C97B63]">
+                              {slide.source === 'album' ? 'Chọn từ Album' : 'Upload riêng'}
+                            </span>
+                            <code className="truncate">{slide.url}</code>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 self-end sm:self-center">
+                        <button
+                          type="button"
+                          onClick={() => handleMoveSlideOrder(idx, -1)}
+                          disabled={idx === 0}
+                          aria-label="Đưa slide lên trước"
+                          className="rounded-lg border border-[#D9CDB8] bg-white p-1.5 text-[#3A322A] hover:bg-[#F5F0E8] disabled:opacity-40"
+                        >
+                          <ArrowUp className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleMoveSlideOrder(idx, 1)}
+                          disabled={idx === slideshow.slides.length - 1}
+                          aria-label="Đưa slide xuống sau"
+                          className="rounded-lg border border-[#D9CDB8] bg-white p-1.5 text-[#3A322A] hover:bg-[#F5F0E8] disabled:opacity-40"
+                        >
+                          <ArrowDown className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeSlideItem(slide.id)}
+                          aria-label="Xóa khỏi slide"
+                          className="rounded-lg border border-[#B23A2E]/30 bg-[#B23A2E]/10 p-1.5 text-[#B23A2E] hover:bg-[#B23A2E] hover:text-white transition"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
           )}
@@ -1531,12 +2212,12 @@ export function AdminDashboardView() {
                 </div>
               </div>
 
-              {/* Live JSON Config Inspector (`src/data/photosConfig.json`) */}
+              {/* Live JSON Config Inspector (`data/photosConfig.json`) */}
               <div className="rounded-2xl border border-[#D9CDB8] bg-[#FFFDF9] p-6 shadow-sm">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div>
                     <h2 className="heading-card text-xl text-[#3A322A]">
-                      File Lưu Trữ Đường Dẫn Ảnh Trên React Server (<code>src/data/photosConfig.json</code>)
+                      File Lưu Trữ Đường Dẫn Ảnh Trên React Server (<code>data/photosConfig.json</code>)
                     </h2>
                     <p className="mt-1 text-xs text-[#9A8C76]">
                       Mọi thay đổi ở tab <strong>Ảnh cổng 3 lễ</strong> và <strong>Album ảnh cưới</strong> đều được ghi thẳng vào file này trên server.

@@ -5,6 +5,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { COUPLE_INFO } from '@/data/weddingData';
 import { soundEngine } from '@/lib/sound';
 import { useGuest } from '@/context/GuestContext';
+import { SmartWeddingImage } from '@/components/common/SmartWeddingImage';
 import { Volume2, VolumeX, Sparkles } from 'lucide-react';
 
 interface EnvelopeGateProps {
@@ -231,9 +232,11 @@ export function EnvelopeGate({ onOpened, guestName, guestHonorific }: EnvelopeGa
         >
           {/* Wedding Photo Banner on the Invitation Card */}
           <div className="relative h-44 sm:h-56 w-full overflow-hidden rounded-xl border border-[#D9CDB8]">
-            <img
+            <SmartWeddingImage
               src={mainGateUrl}
               alt={`${COUPLE_INFO.groomName} & ${COUPLE_INFO.brideName}`}
+              priority
+              size="thumb"
               className="h-full w-full object-cover object-center"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/15 to-transparent" />
@@ -301,9 +304,11 @@ export function EnvelopeGate({ onOpened, guestName, guestHonorific }: EnvelopeGa
           {/* Framed Couple Portrait + Names on Envelope Front Bottom */}
           <div className="absolute bottom-5 sm:bottom-7 inset-x-6 z-20 flex flex-col items-center text-center">
             <div className="mb-2.5 h-20 w-20 sm:h-24 sm:w-24 overflow-hidden rounded-full border-2 border-[#D4AF6A] shadow-md">
-              <img
+              <SmartWeddingImage
                 src={mainGateUrl}
                 alt={`${COUPLE_INFO.groomShort} & ${COUPLE_INFO.brideShort}`}
+                priority
+                size="thumb"
                 className="h-full w-full object-cover"
               />
             </div>

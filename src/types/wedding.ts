@@ -13,6 +13,38 @@ export interface GatePhotoSlot {
 
 export type GatePhotosMap = Record<GatePhotoKey, GatePhotoSlot>;
 
+export type SlideEffectType = 'auto-mix' | 'ken-burns' | 'romantic-glow' | 'flip-3d' | 'glide';
+
+export type BuiltinMusicId =
+  | 'builtin:canon-in-d'
+  | 'builtin:love-waltz'
+  | 'builtin:sweet-promise';
+
+export interface SlideItem {
+  id: string;
+  url: string;
+  thumbUrl: string;
+  caption: string;
+  source: 'album' | 'upload';
+  albumPhotoId?: string;
+  order: number;
+}
+
+export interface SlideshowConfig {
+  enabled: boolean;
+  title: string;
+  subtitle: string;
+  effect: SlideEffectType;
+  durationMs: number;
+  showPetalsAndSparkles: boolean;
+  showCaptions: boolean;
+  musicEnabled?: boolean;
+  musicTrack?: string; // 'builtin:canon-in-d' | 'builtin:love-waltz' | 'builtin:sweet-promise' | '/photos/music-...' | 'https://...'
+  musicTitle?: string;
+  musicVolume?: number;
+  slides: SlideItem[];
+}
+
 export interface TimelineItem {
   time: string;
   title: string;
@@ -52,7 +84,7 @@ export interface AlbumPhoto {
   thumbUrl: string;
   blurDataUrl: string;
   alt: string;
-  eventId: EventId;
+  eventId?: EventId;
   aspectRatio: 'portrait' | 'landscape' | 'square';
   visible: boolean;
   order: number;
@@ -63,6 +95,7 @@ export interface PhotosServerConfig {
   updatedAt: string;
   gatePhotos: GatePhotosMap;
   albumPhotos: AlbumPhoto[];
+  slideshow?: SlideshowConfig;
 }
 
 export type AttendingStatus = 'yes' | 'no' | 'maybe';
@@ -102,6 +135,7 @@ export interface StoreData {
   wishes: Wish[];
   photos: AlbumPhoto[];
   gatePhotos?: GatePhotosMap;
+  slideshow?: SlideshowConfig;
   stats: {
     pageViews: number;
   };
