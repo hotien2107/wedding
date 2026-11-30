@@ -22,8 +22,12 @@ const IMAGE_EXTENSIONS = new Set([
 ]);
 
 async function ensureDirectories() {
-  await fs.mkdir(path.dirname(CONFIG_FILE_PATH), { recursive: true });
-  await fs.mkdir(PUBLIC_PHOTOS_DIR, { recursive: true });
+  try {
+    await fs.mkdir(path.dirname(CONFIG_FILE_PATH), { recursive: true });
+    await fs.mkdir(PUBLIC_PHOTOS_DIR, { recursive: true });
+  } catch {
+    // Ignore on read-only serverless filesystems (e.g. Vercel)
+  }
 }
 
 async function scanPublicPhotosDir(dirPath: string, baseUrl = '/photos'): Promise<string[]> {
