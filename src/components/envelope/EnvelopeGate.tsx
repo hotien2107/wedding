@@ -52,16 +52,9 @@ export function EnvelopeGate({ onOpened, guestName, guestHonorific }: EnvelopeGa
   const handleOpenEnvelope = () => {
     if (stage !== 'idle') return;
 
-    // Play subtle wax seal pop + paper rustle sound unless muted, then start background music
+    // Play subtle wax seal pop + paper rustle sound unless muted
     try {
       void soundEngine.playEnvelopeOpenSound();
-      if (!isSoundMuted) {
-        setTimeout(() => {
-          if (!soundEngine.getMuted() && !soundEngine.getIsPlaying()) {
-            void soundEngine.startBackgroundMusic();
-          }
-        }, 1200);
-      }
     } catch {
       // ignore audio errors if blocked by browser
     }

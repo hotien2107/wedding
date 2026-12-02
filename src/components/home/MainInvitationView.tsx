@@ -19,10 +19,7 @@ import {
   ArrowRight,
   ChevronDown,
   Sparkles,
-  Heart,
   Images,
-  MessageSquareHeart,
-  CheckCircle2,
 } from 'lucide-react';
 
 interface MainInvitationViewProps {
@@ -45,7 +42,6 @@ export function MainInvitationView({ personalizedGuest = null, slugToken }: { pe
   const mainHeroUrl = gatePhotos?.main?.url || COUPLE_INFO.heroImage;
 
   const [isMobile, setIsMobile] = useState(false);
-  const [publicEventFilter, setPublicEventFilter] = useState<EventId | 'all'>('all');
   const [activeCarouselIdx, setActiveCarouselIdx] = useState(0);
   const [navigatingEventId, setNavigatingEventId] = useState<EventId | null>(null);
 
@@ -93,18 +89,8 @@ export function MainInvitationView({ personalizedGuest = null, slugToken }: { pe
     }
   };
 
-  // Filter events:
-  // - If personalized guest link: ONLY show the events the guest is invited to
-  // - If public link: show all 3 cards + filter pill "Bạn được mời sự kiện nào?"
-  const displayedEvents: WeddingEvent[] = React.useMemo(() => {
-    if (activeGuest && activeGuest.invitedEvents.length > 0) {
-      return EVENT_LIST.filter((ev) => activeGuest.invitedEvents.includes(ev.id));
-    }
-    if (publicEventFilter === 'all') {
-      return EVENT_LIST;
-    }
-    return EVENT_LIST.filter((ev) => ev.id === publicEventFilter);
-  }, [activeGuest, publicEventFilter]);
+  // Always display all 3 wedding event cards (no filter bar)
+  const displayedEvents: WeddingEvent[] = EVENT_LIST;
 
   // Handle mobile snap carousel scroll position to update active indicator dot
   const handleCarouselScroll = () => {
@@ -156,7 +142,7 @@ export function MainInvitationView({ personalizedGuest = null, slugToken }: { pe
           {/* A. KHỐI HERO (100vh) */}
           <section
             ref={heroSectionRef}
-            className="relative flex min-h-[calc(100vh-57px)] w-full flex-col items-center justify-center overflow-hidden px-4 py-16 text-center text-white"
+            className="relative flex min-h-[calc(100vh-57px)] w-full flex-col items-center justify-center overflow-hidden px-4 pb-20 pt-12 text-center text-white"
             aria-label="Lời mời đám cưới chính"
           >
             {/* Full-screen Wedding Photo with Desktop Parallax */}
@@ -183,15 +169,15 @@ export function MainInvitationView({ personalizedGuest = null, slugToken }: { pe
               aria-hidden="true"
             />
 
-            {/* Sequential Hero Text Reveal */}
-            <div className="relative z-20 mx-auto flex max-w-4xl flex-col items-center">
-              {/* 1. Personalized Greeting (0.5s) */}
+            {/* Sequential Hero Text Reveal — Centered symmetrically */}
+            <div className="relative z-20 mx-auto flex w-full max-w-4xl flex-col items-center justify-center text-center">
+              {/* 1. Personalized Greeting or "Thiệp cưới" badge */}
               {activeGuest ? (
                 <motion.div
                   initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 14 }}
                   animate={envelopeOpened ? { opacity: 1, y: 0 } : {}}
                   transition={{ duration: 0.5, delay: 0.1 }}
-                  className="mb-5 inline-flex items-center gap-2 rounded-full border border-[#D4AF6A]/55 bg-[#1E1915]/60 px-5 py-2 text-sm sm:text-base backdrop-blur-md"
+                  className="mb-5 inline-flex items-center justify-center gap-2 rounded-full border border-[#D4AF6A]/55 bg-[#1E1915]/60 px-5 py-2 text-sm sm:text-base backdrop-blur-md"
                 >
                   <Sparkles className="h-4 w-4 text-[#F5D796]" aria-hidden="true" />
                   <span>
@@ -204,9 +190,9 @@ export function MainInvitationView({ personalizedGuest = null, slugToken }: { pe
                   initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
                   animate={envelopeOpened ? { opacity: 1, y: 0 } : {}}
                   transition={{ duration: 0.5, delay: 0.1 }}
-                  className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/25 bg-black/30 px-4 py-1.5 text-xs uppercase tracking-[0.2em] text-[#F5D796] backdrop-blur-sm"
+                  className="mb-4 inline-flex items-center justify-center rounded-full border border-white/25 bg-black/30 px-5 py-1.5 text-xs uppercase tracking-[0.22em] text-[#F5D796] backdrop-blur-sm"
                 >
-                  <span>Thiệp Cưới Trực Tuyến</span>
+                  <span className="pl-[0.22em]">Thiệp cưới</span>
                 </motion.div>
               )}
 
@@ -215,13 +201,13 @@ export function MainInvitationView({ personalizedGuest = null, slugToken }: { pe
                 initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 16 }}
                 animate={envelopeOpened ? { opacity: 1, y: 0 } : {}}
                 transition={{ duration: 0.6, delay: 0.2 }}
-                className="invitation-kicker text-[#F5F0E8]/90"
+                className="invitation-kicker text-center text-[#F5F0E8]/90 pl-[0.24em]"
               >
                 TRÂN TRỌNG KÍNH MỜI
               </motion.p>
 
               {/* 3. Bride & Groom Short Names in artistic wedding script font + stylized "&" bounce */}
-              <h1 className="heading-script-couple mt-4 flex flex-col items-center justify-center gap-1 sm:flex-row sm:gap-7 text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.45)]">
+              <h1 className="heading-script-couple mt-4 flex w-full flex-col items-center justify-center gap-1 sm:flex-row sm:items-center sm:justify-center sm:gap-7 text-center text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.45)]">
                 <motion.span
                   initial={
                     prefersReducedMotion
@@ -276,15 +262,15 @@ export function MainInvitationView({ personalizedGuest = null, slugToken }: { pe
                 </motion.span>
               </h1>
 
-              {/* 4. Main Wedding Date "20 . 12 . 2026" (delay 1.0s) */}
+              {/* 4. Main Wedding Date (delay 1.0s) */}
               <motion.div
                 initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 16 }}
                 animate={envelopeOpened ? { opacity: 1, y: 0 } : {}}
                 transition={{ duration: 0.6, delay: 1.0 }}
-                className="mt-6 flex items-center gap-4"
+                className="mt-6 flex items-center justify-center gap-4"
               >
                 <span className="h-[1px] w-10 sm:w-16 bg-[#F5D796]/60" aria-hidden="true" />
-                <p className="font-serif text-xl sm:text-2xl tracking-[0.28em] text-[#FFFDF9] font-medium">
+                <p className="font-serif text-xl sm:text-2xl tracking-[0.28em] pl-[0.28em] text-[#FFFDF9] font-medium">
                   {COUPLE_INFO.mainDateDisplay}
                 </p>
                 <span className="h-[1px] w-10 sm:w-16 bg-[#F5D796]/60" aria-hidden="true" />
@@ -295,47 +281,33 @@ export function MainInvitationView({ personalizedGuest = null, slugToken }: { pe
                 initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 24 }}
                 animate={envelopeOpened ? { opacity: 1, y: 0 } : {}}
                 transition={{ duration: 0.65, delay: 1.2, ease: 'easeOut' }}
-                className="mt-8"
+                className="mt-8 flex justify-center"
               >
                 <FlipCountdown
                   targetIsoDate={COUPLE_INFO.mainIsoDate}
                   variant="hero"
                 />
               </motion.div>
-
-              {/* CTA to scroll to 3 Event Cards */}
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={envelopeOpened ? { opacity: 1 } : {}}
-                transition={{ duration: 0.6, delay: 1.45 }}
-                className="mt-10"
-              >
-                <a
-                  href="#events-section"
-                  className="inline-flex items-center gap-2 rounded-full border border-white/40 bg-white/15 px-6 py-3 text-xs sm:text-sm font-medium uppercase tracking-[0.18em] text-white backdrop-blur-md transition hover:bg-white hover:text-[#3A322A]"
-                >
-                  <span>Khám phá {activeGuest ? `${displayedEvents.length} buổi lễ của bạn` : '3 buổi lễ'}</span>
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </a>
-              </motion.div>
             </div>
 
-            {/* 6. Scroll Indicator blinking arrow at bottom */}
-            <motion.a
-              href="#events-section"
-              aria-label="Cuộn xuống xem danh sách sự kiện"
-              style={{ opacity: scrollIndicatorOpacity }}
-              animate={
-                prefersReducedMotion
-                  ? undefined
-                  : { y: [0, 10, 0] }
-              }
-              transition={{ duration: 1.5, repeat: Infinity, ease: 'easeInOut' }}
-              className="absolute bottom-6 left-1/2 z-20 -translate-x-1/2 flex flex-col items-center gap-1 text-white/80 hover:text-white"
-            >
-              <span className="text-[10px] uppercase tracking-[0.22em]">Cuộn xuống</span>
-              <ChevronDown className="h-5 w-5" aria-hidden="true" />
-            </motion.a>
+            {/* 6. Scroll Indicator blinking arrow dead-center at bottom (wrapper prevents transform override) */}
+            <div className="pointer-events-none absolute inset-x-0 bottom-6 z-20 flex justify-center">
+              <motion.a
+                href="#events-section"
+                aria-label="Cuộn xuống xem danh sách sự kiện"
+                style={{ opacity: scrollIndicatorOpacity }}
+                animate={
+                  prefersReducedMotion
+                    ? undefined
+                    : { y: [0, 10, 0] }
+                }
+                transition={{ duration: 1.5, repeat: Infinity, ease: 'easeInOut' }}
+                className="pointer-events-auto flex flex-col items-center gap-1 text-white/80 hover:text-white"
+              >
+                <span className="text-[10px] uppercase tracking-[0.22em] pl-[0.22em]">Cuộn xuống</span>
+                <ChevronDown className="h-5 w-5" aria-hidden="true" />
+              </motion.a>
+            </div>
           </section>
 
           {/* B. KHỐI 3 CARD SỰ KIỆN */}
@@ -349,115 +321,21 @@ export function MainInvitationView({ personalizedGuest = null, slugToken }: { pe
               <span className="invitation-kicker text-[#C97B63]">Hành Trình Hạnh Phúc</span>
               <h2 id="events-heading" className="heading-section mt-2 text-[#3A322A]">
                 {activeGuest
-                  ? `Sự kiện trân trọng kính mời ${activeGuest.name}`
+                  ? `Trân trọng kính mời ${activeGuest.name}`
                   : 'Chúng tôi có 3 buổi lễ – mời bạn xem chi tiết'}
               </h2>
               <p className="prose-wedding mx-auto mt-3 text-sm sm:text-base text-[#9A8C76]">
-                {activeGuest ? (
-                  <>
-                    Niềm vui của hai gia đình sẽ trọn vẹn hơn khi có sự hiện diện của{' '}
-                    {activeGuest.honorific || 'bạn'} tại{' '}
-                    <strong className="text-[#3A322A]">
-                      {displayedEvents.map((e) => e.name).join(' & ')}
-                    </strong>
-                    .
-                  </>
-                ) : (
-                  COUPLE_INFO.storyQuote
-                )}
+                {COUPLE_INFO.storyQuote}
               </p>
-
-              {/* Public Link Filter Pill: "Bạn được mời sự kiện nào?" */}
-              {!activeGuest && (
-                <div className="mt-8 flex flex-col items-center gap-3">
-                  <span className="text-xs font-medium uppercase tracking-[0.16em] text-[#9A8C76]">
-                    Bạn được mời sự kiện nào?
-                  </span>
-                  <div
-                    role="group"
-                    aria-label="Lọc theo sự kiện bạn được mời"
-                    className="inline-flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-[#D9CDB8] bg-[#F5F0E8]/80 p-1.5"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setPublicEventFilter('all')}
-                      aria-pressed={publicEventFilter === 'all'}
-                      className={`rounded-xl px-4 py-2 text-xs sm:text-sm font-medium transition-all duration-300 ${
-                        publicEventFilter === 'all'
-                          ? 'bg-[#C97B63] text-white shadow-sm'
-                          : 'text-[#3A322A] hover:bg-white/70'
-                      }`}
-                    >
-                      Tất cả 3 sự kiện
-                    </button>
-                    {EVENT_LIST.map((ev) => {
-                      const isSelected = publicEventFilter === ev.id;
-                      return (
-                        <button
-                          key={ev.id}
-                          type="button"
-                          onClick={() => setPublicEventFilter(ev.id)}
-                          aria-pressed={isSelected}
-                          style={{
-                            backgroundColor: isSelected ? ev.accentColor : undefined,
-                            color: isSelected ? '#3A322A' : undefined,
-                          }}
-                          className={`flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs sm:text-sm font-medium transition-all duration-300 ${
-                            isSelected
-                              ? 'shadow-sm font-semibold'
-                              : 'text-[#3A322A] hover:bg-white/70'
-                          }`}
-                        >
-                          <span
-                            className="h-2.5 w-2.5 rounded-full"
-                            style={{ backgroundColor: ev.accentColor }}
-                            aria-hidden="true"
-                          />
-                          <span>
-                            {ev.name} ({ev.shortTitle})
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* Option for personalized guest to switch to public view if they want to see all */}
-              {activeGuest && (
-                <div className="mt-4 flex items-center justify-center gap-3">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F5F0E8] px-3.5 py-1 text-xs text-[#9A8C76]">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-[#C97B63]" aria-hidden="true" />
-                    Đã lọc theo lời mời cá nhân của bạn
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setGuest(null);
-                      router.push('/');
-                    }}
-                    className="text-xs font-medium text-[#C97B63] underline underline-offset-4 hover:text-[#3A322A]"
-                  >
-                    Xem toàn bộ 3 lễ
-                  </button>
-                </div>
-              )}
             </div>
 
-            {/* Cards Grid (Desktop horizontal / single centered larger card) or Snap Carousel (Mobile) */}
+            {/* Always Display All 3 Event Cards (Desktop 3-column grid / Mobile snap carousel) */}
             <div
               ref={carouselRef}
               onScroll={handleCarouselScroll}
-              className={`mt-12 ${
-                displayedEvents.length === 1
-                  ? 'flex justify-center'
-                  : displayedEvents.length === 2
-                  ? 'flex gap-7 overflow-x-auto snap-x snap-mandatory pb-6 md:grid md:grid-cols-2 md:max-w-5xl md:mx-auto md:overflow-visible'
-                  : 'flex gap-7 overflow-x-auto snap-x snap-mandatory pb-6 md:grid md:grid-cols-3 md:overflow-visible'
-              }`}
+              className="mt-12 flex gap-7 overflow-x-auto snap-x snap-mandatory pb-6 md:grid md:grid-cols-3 md:overflow-visible"
             >
               {displayedEvents.map((event, idx) => {
-                const isSingleCard = displayedEvents.length === 1;
                 return (
                   <motion.article
                     key={event.id}
@@ -483,11 +361,9 @@ export function MainInvitationView({ personalizedGuest = null, slugToken }: { pe
                         : { y: -8, transition: { duration: 0.35, ease: 'easeOut' } }
                     }
                     onClick={() => handleSelectEventCard(event.id)}
-                    className={`group relative flex flex-col justify-between overflow-hidden rounded-3xl border-2 cursor-pointer select-none snap-center shrink-0 transition-shadow duration-300 ${
-                      isSingleCard
-                        ? 'w-full max-w-[540px] min-h-[580px] sm:min-h-[640px]'
-                        : 'w-[88vw] max-w-[420px] md:w-full md:max-w-none min-h-[530px] sm:min-h-[580px]'
-                    } ${event.isNearest ? 'pulse-nearest-card' : 'shadow-xl hover:shadow-2xl'}`}
+                    className={`group relative flex flex-col justify-between overflow-hidden rounded-3xl border-2 cursor-pointer select-none snap-center shrink-0 transition-shadow duration-300 w-[88vw] max-w-[420px] md:w-full md:max-w-none min-h-[530px] sm:min-h-[580px] ${
+                      event.isNearest ? 'pulse-nearest-card' : 'shadow-xl hover:shadow-2xl'
+                    }`}
                     style={{
                       borderColor: event.accentColor,
                     }}
@@ -635,49 +511,30 @@ export function MainInvitationView({ personalizedGuest = null, slugToken }: { pe
               </div>
             )}
 
-            {/* Quick Links to Album & RSVP + Wishes Wall */}
-            <div className="mt-16 grid grid-cols-1 gap-6 sm:grid-cols-2">
-              <div className="flex flex-col justify-between rounded-2xl border border-[#D9CDB8] bg-[#F5F0E8]/70 p-6 sm:p-8">
-                <div>
-                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#C97B63]/15 text-[#C97B63]">
-                    <Images className="h-5 w-5" aria-hidden="true" />
+            {/* Quick Link to Wedding Album (Centered Banner Card) */}
+            <div className="mx-auto mt-16 max-w-3xl">
+              <div className="flex flex-col items-center justify-between gap-6 rounded-2xl border border-[#D9CDB8] bg-[#F5F0E8]/70 p-6 text-center sm:flex-row sm:p-8 sm:text-left">
+                <div className="flex flex-col items-center sm:flex-row sm:items-start sm:gap-5">
+                  <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#C97B63]/15 text-[#C97B63]">
+                    <Images className="h-6 w-6" aria-hidden="true" />
                   </span>
-                  <h3 className="heading-card mt-4 text-[#3A322A]">Album Ảnh Cưới Của Chúng Mình</h3>
-                  <p className="mt-2 text-sm text-[#9A8C76]">
-                    Cùng ngắm nhìn bộ ảnh cưới kỷ niệm đáng nhớ nhất của {COUPLE_INFO.groomShort} &amp;{' '}
-                    {COUPLE_INFO.brideShort}.
-                  </p>
+                  <div>
+                    <h3 className="heading-card mt-3 sm:mt-0 text-[#3A322A]">
+                      Album Ảnh Cưới Của Chúng Mình
+                    </h3>
+                    <p className="mt-1.5 text-sm text-[#9A8C76]">
+                      Cùng ngắm nhìn bộ ảnh cưới kỷ niệm đáng nhớ nhất của {COUPLE_INFO.groomShort}{' '}
+                      &amp; {COUPLE_INFO.brideShort}.
+                    </p>
+                  </div>
                 </div>
-                <div className="mt-6">
-                  <Link
-                    href="/album"
-                    className="inline-flex items-center gap-2 rounded-full bg-[#3A322A] px-5 py-2.5 text-xs sm:text-sm font-medium text-[#FFFDF9] transition hover:bg-[#C97B63]"
-                  >
-                    <span>Mở Album Cưới</span>
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </Link>
-                </div>
-              </div>
-
-              <div className="flex flex-col justify-between rounded-2xl border border-[#D9CDB8] bg-[#F5F0E8]/70 p-6 sm:p-8">
-                <div>
-                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#C97B63]/15 text-[#C97B63]">
-                    <MessageSquareHeart className="h-5 w-5" aria-hidden="true" />
-                  </span>
-                  <h3 className="heading-card mt-4 text-[#3A322A]">Xác Nhận Tham Dự &amp; Sổ Lưu Bút</h3>
-                  <p className="mt-2 text-sm text-[#9A8C76]">
-                    Gửi lời chúc phúc tốt đẹp và xác nhận sự hiện diện của bạn để gia đình chuẩn bị chu đáo nhất.
-                  </p>
-                </div>
-                <div className="mt-6">
-                  <Link
-                    href="/rsvp"
-                    className="inline-flex items-center gap-2 rounded-full bg-[#C97B63] px-5 py-2.5 text-xs sm:text-sm font-medium text-white transition hover:bg-[#3A322A]"
-                  >
-                    <span>Gửi RSVP &amp; Lời chúc</span>
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </Link>
-                </div>
+                <Link
+                  href="/album"
+                  className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[#3A322A] px-6 py-3 text-xs sm:text-sm font-medium text-[#FFFDF9] transition hover:bg-[#C97B63]"
+                >
+                  <span>Mở Album Cưới</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
               </div>
             </div>
           </section>

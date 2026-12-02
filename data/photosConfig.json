@@ -1,11 +1,11 @@
 {
-  "updatedAt": "2026-11-30T16:22:30.811Z",
+  "updatedAt": "2026-12-02T14:57:23.357Z",
   "gatePhotos": {
     "main": {
       "key": "main",
       "label": "Ảnh Cổng Chính (Bìa Thiệp & Phong Bì)",
       "subtitle": "Hiển thị ở mặt trước phong bì, thiệp mở và hình nền lớn đầu trang chủ",
-      "url": "https://lh3.googleusercontent.com/d/1dY3vXV3ps1Q__8pv_67vzlRqKxPJpy0Y=w1600",
+      "url": "https://drive.google.com/thumbnail?id=1jkDPV59cIRSRZJYqcIwiJqTEqM-gPvhJ&sz=w1600",
       "bannerUrl": "https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=1920&q=85",
       "caption": "Ảnh cổng chính thiệp cưới Việt Tiến & Thanh Tuyền"
     },
@@ -46,6 +46,36 @@
       "order": 1
     },
     {
+      "id": "photo-1796223232002-0-v89y",
+      "url": "https://drive.google.com/thumbnail?id=1JfP6SVk9zQtiNyCUSSAqxK_zM3hJMwv0&sz=w1600",
+      "thumbUrl": "https://drive.google.com/thumbnail?id=1JfP6SVk9zQtiNyCUSSAqxK_zM3hJMwv0&sz=w1000",
+      "blurDataUrl": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAACXBIWXMAAAsTAAALEwEAmpwYAAAAMklEQVR4nAEnANj/AOrl4N3b19TPysrHwgCxr6qon5qWkouJiIEA3tzb0tHQzMrIwb6+WOgY4Oec8N4AAAAASUVORK5CYII=",
+      "alt": "Ảnh cưới Việt Tiến & Thanh Tuyền (1)",
+      "aspectRatio": "portrait",
+      "visible": true,
+      "order": 2
+    },
+    {
+      "id": "photo-1796223232002-1-voae",
+      "url": "https://drive.google.com/thumbnail?id=13ceZ2LGizDWo7W0Gq6Pew-oODYuZgabe&sz=w1600",
+      "thumbUrl": "https://drive.google.com/thumbnail?id=13ceZ2LGizDWo7W0Gq6Pew-oODYuZgabe&sz=w1000",
+      "blurDataUrl": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAACXBIWXMAAAsTAAALEwEAmpwYAAAAMklEQVR4nAEnANj/AOrl4N3b19TPysrHwgCxr6qon5qWkouJiIEA3tzb0tHQzMrIwb6+WOgY4Oec8N4AAAAASUVORK5CYII=",
+      "alt": "Ảnh cưới Việt Tiến & Thanh Tuyền (2)",
+      "aspectRatio": "portrait",
+      "visible": true,
+      "order": 3
+    },
+    {
+      "id": "photo-1796223232002-2-4lh9",
+      "url": "https://drive.google.com/thumbnail?id=1DZx4rwx42aXJIFamobqyDoRNVJ9Rm2PK&sz=w1600",
+      "thumbUrl": "https://drive.google.com/thumbnail?id=1DZx4rwx42aXJIFamobqyDoRNVJ9Rm2PK&sz=w1000",
+      "blurDataUrl": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAACXBIWXMAAAsTAAALEwEAmpwYAAAAMklEQVR4nAEnANj/AOrl4N3b19TPysrHwgCxr6qon5qWkouJiIEA3tzb0tHQzMrIwb6+WOgY4Oec8N4AAAAASUVORK5CYII=",
+      "alt": "Ảnh cưới Việt Tiến & Thanh Tuyền (3)",
+      "aspectRatio": "portrait",
+      "visible": true,
+      "order": 4
+    },
+    {
       "id": "photo-1796053241553-1-h77o",
       "url": "https://lh3.googleusercontent.com/d/124kX1UXYLY24TWnYfnm_sjW8h4rqCtn8=w1600",
       "thumbUrl": "https://lh3.googleusercontent.com/d/124kX1UXYLY24TWnYfnm_sjW8h4rqCtn8=w800",
@@ -53,7 +83,17 @@
       "alt": "Ảnh cưới Việt Tiến & Thanh Tuyền (2)",
       "aspectRatio": "portrait",
       "visible": true,
-      "order": 2
+      "order": 5
+    },
+    {
+      "id": "photo-1796222708963-zfzd",
+      "url": "https://drive.google.com/thumbnail?id=1ylox0jGxzr1wFKDAD4lyQOXAjRvh8Hwt&sz=w1600",
+      "thumbUrl": "https://drive.google.com/thumbnail?id=1ylox0jGxzr1wFKDAD4lyQOXAjRvh8Hwt&sz=w1000",
+      "blurDataUrl": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAACXBIWXMAAAsTAAALEwEAmpwYAAAAMklEQVR4nAEnANj/AOrl4N3b19TPysrHwgCxr6qon5qWkouJiIEA3tzb0tHQzMrIwb6+WOgY4Oec8N4AAAAASUVORK5CYII=",
+      "alt": "Ảnh cưới Việt Tiến & Thanh Tuyền",
+      "aspectRatio": "portrait",
+      "visible": true,
+      "order": 6
     },
     {
       "id": "photo-1796053241553-2-9tjm",
@@ -63,7 +103,7 @@
       "alt": "Ảnh cưới Việt Tiến & Thanh Tuyền (3)",
       "aspectRatio": "portrait",
       "visible": true,
-      "order": 3
+      "order": 7
     },
     {
       "id": "photo-1796053241553-3-vr3j",
@@ -73,7 +113,7 @@
       "alt": "Ảnh cưới Việt Tiến & Thanh Tuyền (4)",
       "aspectRatio": "portrait",
       "visible": true,
-      "order": 4
+      "order": 8
     },
     {
       "id": "photo-1796053241553-4-rd9m",
@@ -83,7 +123,7 @@
       "alt": "Ảnh cưới Việt Tiến & Thanh Tuyền (5)",
       "aspectRatio": "portrait",
       "visible": true,
-      "order": 5
+      "order": 9
     },
     {
       "id": "photo-1796053241553-5-mnv9",
@@ -93,7 +133,7 @@
       "alt": "Ảnh cưới Việt Tiến & Thanh Tuyền (6)",
       "aspectRatio": "portrait",
       "visible": true,
-      "order": 6
+      "order": 10
     },
     {
       "id": "photo-1796053241553-6-k9tk",
@@ -103,7 +143,7 @@
       "alt": "Ảnh cưới Việt Tiến & Thanh Tuyền (7)",
       "aspectRatio": "portrait",
       "visible": true,
-      "order": 7
+      "order": 11
     },
     {
       "id": "photo-1796053241553-7-rnzs",
@@ -113,7 +153,7 @@
       "alt": "Ảnh cưới Việt Tiến & Thanh Tuyền (8)",
       "aspectRatio": "portrait",
       "visible": true,
-      "order": 8
+      "order": 12
     },
     {
       "id": "photo-1796053241553-8-0vr2",
@@ -123,7 +163,7 @@
       "alt": "Ảnh cưới Việt Tiến & Thanh Tuyền (9)",
       "aspectRatio": "portrait",
       "visible": true,
-      "order": 9
+      "order": 13
     }
   ],
   "slideshow": {
@@ -145,13 +185,49 @@
         "order": 1
       },
       {
+        "id": "slide-album-photo-1796223232002-1-voae",
+        "url": "https://drive.google.com/thumbnail?id=13ceZ2LGizDWo7W0Gq6Pew-oODYuZgabe&sz=w1600",
+        "thumbUrl": "https://drive.google.com/thumbnail?id=13ceZ2LGizDWo7W0Gq6Pew-oODYuZgabe&sz=w1000",
+        "caption": "Ảnh cưới Việt Tiến & Thanh Tuyền (2)",
+        "source": "album",
+        "albumPhotoId": "photo-1796223232002-1-voae",
+        "order": 2
+      },
+      {
+        "id": "slide-album-photo-1796223232002-2-4lh9",
+        "url": "https://drive.google.com/thumbnail?id=1DZx4rwx42aXJIFamobqyDoRNVJ9Rm2PK&sz=w1600",
+        "thumbUrl": "https://drive.google.com/thumbnail?id=1DZx4rwx42aXJIFamobqyDoRNVJ9Rm2PK&sz=w1000",
+        "caption": "Ảnh cưới Việt Tiến & Thanh Tuyền (3)",
+        "source": "album",
+        "albumPhotoId": "photo-1796223232002-2-4lh9",
+        "order": 3
+      },
+      {
+        "id": "slide-album-photo-1796223232002-0-v89y",
+        "url": "https://drive.google.com/thumbnail?id=1JfP6SVk9zQtiNyCUSSAqxK_zM3hJMwv0&sz=w1600",
+        "thumbUrl": "https://drive.google.com/thumbnail?id=1JfP6SVk9zQtiNyCUSSAqxK_zM3hJMwv0&sz=w1000",
+        "caption": "Ảnh cưới Việt Tiến & Thanh Tuyền (1)",
+        "source": "album",
+        "albumPhotoId": "photo-1796223232002-0-v89y",
+        "order": 4
+      },
+      {
         "id": "slide-album-photo-1796053241553-1-h77o",
         "url": "https://lh3.googleusercontent.com/d/124kX1UXYLY24TWnYfnm_sjW8h4rqCtn8=w1600",
         "thumbUrl": "https://lh3.googleusercontent.com/d/124kX1UXYLY24TWnYfnm_sjW8h4rqCtn8=w800",
         "caption": "Ảnh cưới Việt Tiến & Thanh Tuyền (2)",
         "source": "album",
         "albumPhotoId": "photo-1796053241553-1-h77o",
-        "order": 2
+        "order": 5
+      },
+      {
+        "id": "slide-album-photo-1796222708963-zfzd",
+        "url": "https://drive.google.com/thumbnail?id=1ylox0jGxzr1wFKDAD4lyQOXAjRvh8Hwt&sz=w1600",
+        "thumbUrl": "https://drive.google.com/thumbnail?id=1ylox0jGxzr1wFKDAD4lyQOXAjRvh8Hwt&sz=w1000",
+        "caption": "Ảnh cưới Việt Tiến & Thanh Tuyền",
+        "source": "album",
+        "albumPhotoId": "photo-1796222708963-zfzd",
+        "order": 6
       },
       {
         "id": "slide-album-photo-1796053241553-2-9tjm",
@@ -160,7 +236,7 @@
         "caption": "Ảnh cưới Việt Tiến & Thanh Tuyền (3)",
         "source": "album",
         "albumPhotoId": "photo-1796053241553-2-9tjm",
-        "order": 3
+        "order": 7
       },
       {
         "id": "slide-album-photo-1796053241553-3-vr3j",
@@ -169,7 +245,7 @@
         "caption": "Ảnh cưới Việt Tiến & Thanh Tuyền (4)",
         "source": "album",
         "albumPhotoId": "photo-1796053241553-3-vr3j",
-        "order": 4
+        "order": 8
       },
       {
         "id": "slide-album-photo-1796053241553-4-rd9m",
@@ -178,7 +254,7 @@
         "caption": "Ảnh cưới Việt Tiến & Thanh Tuyền (5)",
         "source": "album",
         "albumPhotoId": "photo-1796053241553-4-rd9m",
-        "order": 5
+        "order": 9
       },
       {
         "id": "slide-album-photo-1796053241553-5-mnv9",
@@ -187,7 +263,7 @@
         "caption": "Ảnh cưới Việt Tiến & Thanh Tuyền (6)",
         "source": "album",
         "albumPhotoId": "photo-1796053241553-5-mnv9",
-        "order": 6
+        "order": 10
       },
       {
         "id": "slide-album-photo-1796053241553-6-k9tk",
@@ -196,7 +272,7 @@
         "caption": "Ảnh cưới Việt Tiến & Thanh Tuyền (7)",
         "source": "album",
         "albumPhotoId": "photo-1796053241553-6-k9tk",
-        "order": 7
+        "order": 11
       },
       {
         "id": "slide-album-photo-1796053241553-7-rnzs",
@@ -205,7 +281,7 @@
         "caption": "Ảnh cưới Việt Tiến & Thanh Tuyền (8)",
         "source": "album",
         "albumPhotoId": "photo-1796053241553-7-rnzs",
-        "order": 8
+        "order": 12
       },
       {
         "id": "slide-album-photo-1796053241553-8-0vr2",
@@ -214,8 +290,11 @@
         "caption": "Ảnh cưới Việt Tiến & Thanh Tuyền (9)",
         "source": "album",
         "albumPhotoId": "photo-1796053241553-8-0vr2",
-        "order": 9
+        "order": 13
       }
-    ]
+    ],
+    "musicEnabled": true,
+    "musicTrack": "https://www.youtube.com/watch?v=tPO6lqd-DOU&list=RDtPO6lqd-DOU&start_radio=1",
+    "musicTitle": "Nhạc cưới Việt Tiến & Thanh Tuyền"
   }
 }

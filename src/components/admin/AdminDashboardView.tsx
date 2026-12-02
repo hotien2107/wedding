@@ -15,6 +15,7 @@ import {
 import { SmartWeddingImage } from '@/components/common/SmartWeddingImage';
 import { WeddingSlideshowPlayer } from '@/components/album/WeddingSlideshowPlayer';
 import { BUILTIN_WEDDING_TRACKS } from '@/lib/sound';
+import { parseMusicSource } from '@/lib/music';
 import {
   Users,
   Images,
@@ -120,8 +121,6 @@ export function AdminDashboardView() {
     addPhotosBatch,
     deletePhoto,
     pageViews,
-    isPlayingMusic,
-    toggleMusic,
   } = useGuest();
 
   // Password Gate State (persisted in sessionStorage so admin never gets kicked out on reload)
@@ -238,6 +237,8 @@ export function AdminDashboardView() {
   const [newSlideCaption, setNewSlideCaption] = useState<string>('');
   const [batchSlideUrls, setBatchSlideUrls] = useState<string>('');
   const [slideUploadToast, setSlideUploadToast] = useState<string | null>(null);
+  const [musicSavedToast, setMusicSavedToast] = useState<string | null>(null);
+  const [isPreviewMusicPlaying, setIsPreviewMusicPlaying] = useState<boolean>(false);
   const [customMusicUrlInput, setCustomMusicUrlInput] = useState<string>(
     slideshow.musicTrack && !slideshow.musicTrack.startsWith('builtin:')
       ? slideshow.musicTrack
@@ -246,6 +247,11 @@ export function AdminDashboardView() {
   const [customMusicTitleInput, setCustomMusicTitleInput] = useState<string>(
     slideshow.musicTitle || ''
   );
+
+  const liveMusicPreview = React.useMemo(() => {
+    if (!customMusicUrlInput.trim()) return null;
+    return parseMusicSource(customMusicUrlInput);
+  }, [customMusicUrlInput]);
 
   useEffect(() => {
     if (slideshow.musicTrack && !slideshow.musicTrack.startsWith('builtin:')) {
@@ -274,8 +280,8 @@ export function AdminDashboardView() {
         musicTrack: musicPath,
         musicTitle: cleanTitle,
       });
-      setSlideUploadToast(`Đã upload và gắn nhạc nền: ${cleanTitle}`);
-      setTimeout(() => setSlideUploadToast(null), 3000);
+      setMusicSavedToast(`Đã upload và gắn nhạc Slide: ${cleanTitle}`);
+      setTimeout(() => setMusicSavedToast(null), 3500);
     }
     e.target.value = '';
   };
@@ -283,20 +289,29 @@ export function AdminDashboardView() {
   const handleSaveCustomMusicUrl = (e: React.FormEvent) => {
     e.preventDefault();
     if (!customMusicUrlInput.trim()) return;
-    const normalizedPath = customMusicUrlInput.trim().startsWith('public/')
+    const parsed = parseMusicSource(customMusicUrlInput);
+    if (parsed.kind === 'unsupported') {
+      setMusicSavedToast(parsed.warning || 'Link nhạc không được hỗ trợ.');
+      return;
+    }
+
+    const savedTrack = customMusicUrlInput.trim().startsWith('public/')
       ? '/' + customMusicUrlInput.trim().slice('public/'.length)
       : customMusicUrlInput.trim();
     const title =
       customMusicTitleInput.trim() ||
-      `Nhạc cưới ${COUPLE_INFO.groomShort} & ${COUPLE_INFO.brideShort}`;
+      (parsed.kind === 'youtube'
+        ? `Nhạc YouTube (${parsed.youtubeVideoId})`
+        : `Nhạc cưới ${COUPLE_INFO.groomShort} & ${COUPLE_INFO.brideShort}`);
+
     updateSlideshow({
       ...slideshow,
       musicEnabled: true,
-      musicTrack: normalizedPath,
+      musicTrack: savedTrack,
       musicTitle: title,
     });
-    setSlideUploadToast(`Đã lưu đường dẫn nhạc nền Slide: ${title}`);
-    setTimeout(() => setSlideUploadToast(null), 3000);
+    setMusicSavedToast(`Đã lưu ${parsed.label} vào Slide! Bấm "Nghe thử nhạc Slide" để kiểm tra.`);
+    setTimeout(() => setMusicSavedToast(null), 4000);
   };
 
   const handleUploadSlideFilesFromComputer = async (
@@ -1347,7 +1362,7 @@ export function AdminDashboardView() {
           {/* TAB 2B: TẠO & UPLOAD SLIDE ẢNH CƯỚI (NHẠC NỀN + CHỌN TỪ ALBUM + UPLOAD RIÊNG + HIỆU ỨNG) */}
           {activeTab === 'slideshow' && (
             <div className="space-y-6">
-              {/* 1. Ô NHẬP FILE NHẠC NỀN CHO SLIDE & TOÀN TRANG (ĐẶT Ở ĐẦU TAB ĐỂ DỄ THAO TÁC) */}
+              {/* 1. Ô NHẬP LINK / FILE NHẠC TRONG SLIDE (HỖ TRỢ YOUTUBE, GOOGLE DRIVE MP3, SOUNDCLOUD & UPLOAD) */}
               <div className="rounded-2xl border-2 border-[#D4AF6A] bg-[#FFFDF9] p-6 shadow-sm">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#D9CDB8]/60 pb-4">
                   <div className="flex items-start gap-3">
@@ -1356,10 +1371,10 @@ export function AdminDashboardView() {
                     </span>
                     <div>
                       <h2 className="heading-card text-xl font-semibold text-[#3A322A]">
-                        Ô Nhập File Nhạc Nền Slide &amp; Thiệp Cưới
+                        Nhạc Trong Slide Ảnh Cưới (Hỗ Trợ Link YouTube, Drive, MP3)
                       </h2>
                       <p className="mt-0.5 text-xs sm:text-sm text-[#9A8C76]">
-                        Nhập đường dẫn file nhạc nền (<code>/photos/nhac-cuoi.mp3</code> hoặc link Google Drive file <code>.mp3</code>), hoặc chọn trực tiếp file nhạc từ máy tính của bạn.
+                        Dán trực tiếp link bài hát từ <strong>YouTube</strong>, <strong>SoundCloud</strong>, <strong>Google Drive (.mp3)</strong>, hoặc chọn file nhạc từ máy tính. Nhạc chỉ phát khi khách bấm nút <strong>Bật nhạc</strong> trên Slide.
                       </p>
                     </div>
                   </div>
@@ -1367,15 +1382,17 @@ export function AdminDashboardView() {
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={toggleMusic}
+                      onClick={() => setIsPreviewMusicPlaying((prev) => !prev)}
                       className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold shadow-sm transition ${
-                        isPlayingMusic
+                        isPreviewMusicPlaying
                           ? 'bg-[#C97B63] text-white'
                           : 'bg-[#3A322A] text-white hover:bg-[#C97B63]'
                       }`}
                     >
                       <Music className="h-4 w-4" />
-                      <span>{isPlayingMusic ? '🔊 Đang phát (Bấm để Tắt)' : '▶️ Nghe thử nhạc nền'}</span>
+                      <span>
+                        {isPreviewMusicPlaying ? '🔊 Đang phát (Bấm để Tắt)' : '▶️ Nghe thử nhạc Slide'}
+                      </span>
                     </button>
                   </div>
                 </div>
@@ -1398,7 +1415,7 @@ export function AdminDashboardView() {
                       </div>
                       <label className="mt-3 inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#3A322A] px-4 py-3 text-xs font-semibold text-white shadow-sm transition hover:bg-[#C97B63]">
                         <UploadCloud className="h-4 w-4" />
-                        <span>Chọn file nhạc nền từ máy tính</span>
+                        <span>Chọn file nhạc từ máy tính</span>
                         <input
                           id="slide-music-file-upload"
                           type="file"
@@ -1415,21 +1432,48 @@ export function AdminDashboardView() {
                         htmlFor="slide-music-path-input"
                         className="block text-xs font-bold uppercase tracking-wider text-[#3A322A]"
                       >
-                        Cách 2: Ô nhập đường dẫn file nhạc nền (<code>/photos/ten-file.mp3</code> hoặc link Google Drive MP3) *
+                        Cách 2: Dán link nhạc (YouTube, Google Drive MP3, SoundCloud, hoặc <code>/photos/ten-file.mp3</code>) *
                       </label>
                       <input
                         id="slide-music-path-input"
                         type="text"
-                        placeholder="VD: /photos/nhac-cuoi.mp3 hoặc https://drive.google.com/file/d/.../view"
+                        placeholder="VD: https://www.youtube.com/watch?v=... hoặc https://drive.google.com/file/d/.../view"
                         value={customMusicUrlInput}
                         onChange={(e) => setCustomMusicUrlInput(e.target.value)}
                         className="w-full rounded-xl border border-[#D9CDB8] bg-white px-3.5 py-2.5 text-sm text-[#3A322A] focus:border-[#C97B63] focus:outline-none"
                       />
 
+                      {/* Live Music Link Recognition Status */}
+                      {liveMusicPreview && (
+                        <div
+                          className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-xs ${
+                            liveMusicPreview.kind === 'unsupported'
+                              ? 'border-[#B23A2E]/40 bg-[#B23A2E]/10 text-[#B23A2E]'
+                              : 'border-[#8A9A7B]/60 bg-[#F4F7F2] text-[#3A322A]'
+                          }`}
+                        >
+                          {liveMusicPreview.kind === 'unsupported' ? (
+                            <XCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                          ) : (
+                            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#5E6E50] mt-0.5" />
+                          )}
+                          <div>
+                            <span className="font-semibold">
+                              {liveMusicPreview.kind === 'unsupported'
+                                ? liveMusicPreview.label
+                                : `Đã nhận diện: ${liveMusicPreview.label}`}
+                            </span>
+                            {liveMusicPreview.warning && (
+                              <p className="mt-0.5 text-[11px]">{liveMusicPreview.warning}</p>
+                            )}
+                          </div>
+                        </div>
+                      )}
+
                       <div className="flex flex-col sm:flex-row gap-2.5">
                         <input
                           type="text"
-                          aria-label="Tên bài nhạc nền"
+                          aria-label="Tên bài nhạc Slide"
                           placeholder="Tên bài nhạc (VD: Beautiful In White)"
                           value={customMusicTitleInput}
                           onChange={(e) => setCustomMusicTitleInput(e.target.value)}
@@ -1437,12 +1481,17 @@ export function AdminDashboardView() {
                         />
                         <button
                           type="submit"
-                          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#C97B63] px-5 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm transition hover:bg-[#3A322A]"
+                          disabled={liveMusicPreview?.kind === 'unsupported'}
+                          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#C97B63] px-5 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm transition hover:bg-[#3A322A] disabled:opacity-50"
                         >
                           <Save className="h-4 w-4" />
-                          <span>Lưu file nhạc nền</span>
+                          <span>Lưu nhạc Slide</span>
                         </button>
                       </div>
+
+                      {musicSavedToast && (
+                        <p className="text-xs font-semibold text-[#5E6E50]">✨ {musicSavedToast}</p>
+                      )}
                     </div>
                   </div>
                 </form>
@@ -1450,7 +1499,7 @@ export function AdminDashboardView() {
                 {/* Built-in Wedding Melodies Presets */}
                 <div className="mt-5 border-t border-[#D9CDB8]/60 pt-4">
                   <span className="block text-xs font-semibold text-[#3A322A] mb-2.5">
-                    Hoặc chọn nhanh 1 trong 3 Giai điệu đám cưới có sẵn (khi chưa dùng file .mp3 riêng):
+                    Hoặc chọn nhanh 1 trong 3 Giai điệu đám cưới có sẵn:
                   </span>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                     {BUILTIN_WEDDING_TRACKS.map((track) => {
@@ -1492,11 +1541,11 @@ export function AdminDashboardView() {
                   </div>
 
                   <p className="mt-3 text-xs text-[#9A8C76]">
-                    Nhạc nền hiện tại đang áp dụng:{' '}
+                    Nhạc Slide hiện tại đang áp dụng:{' '}
                     <strong className="text-[#3A322A]">
                       {slideshow.musicTitle || 'Canon in D – Piano & Strings Lãng Mạn'}
                     </strong>{' '}
-                    (<code className="text-[#C97B63]">{slideshow.musicTrack || 'builtin:canon-in-d'}</code>)
+                    (<code className="text-[#C97B63] break-all">{slideshow.musicTrack || 'builtin:canon-in-d'}</code>)
                   </p>
                 </div>
               </div>
@@ -1573,6 +1622,8 @@ export function AdminDashboardView() {
                   config={slideshow}
                   compact
                   editable
+                  externalMusicPlaying={isPreviewMusicPlaying}
+                  onMusicPlayingChange={setIsPreviewMusicPlaying}
                   onEffectChange={(eff) =>
                     updateSlideshow({
                       ...slideshow,

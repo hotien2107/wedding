@@ -757,11 +757,7 @@ export function EventDetailView({ initialEventId }: EventDetailViewProps) {
                           transition={{ duration: 0.35 }}
                           className="text-sm font-medium text-[#3A322A]"
                         >
-                          ✨ Đã ghi nhận, cảm ơn bạn! Bạn cũng có thể gửi lời chúc tại{' '}
-                          <Link href="/rsvp" className="underline font-semibold" style={{ color: event.accentDark }}>
-                            Sổ lưu bút
-                          </Link>
-                          .
+                          ✨ Đã ghi nhận sự hiện diện của bạn, cảm ơn bạn rất nhiều!
                         </motion.p>
                       )}
                     </AnimatePresence>
@@ -784,10 +780,10 @@ export function EventDetailView({ initialEventId }: EventDetailViewProps) {
               </button>
 
               <Link
-                href="/rsvp"
+                href="/album"
                 className="inline-flex items-center gap-2 rounded-full bg-[#C97B63] px-6 py-3 text-xs sm:text-sm font-semibold uppercase tracking-wider text-white transition hover:opacity-90"
               >
-                <span>RSVP tổng hợp &amp; Gửi lời chúc →</span>
+                <span>Xem Album Ảnh Cưới →</span>
               </Link>
             </div>
           </div>

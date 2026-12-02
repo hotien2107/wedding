@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import { GuestProvider } from '@/context/GuestContext';
-import { FloatingMusicPlayer } from '@/components/common/FloatingMusicPlayer';
 import { COUPLE_INFO } from '@/data/weddingData';
 
 export const metadata: Metadata = {
@@ -41,7 +40,6 @@ export default function RootLayout({
       <body className="min-h-screen bg-[#F5F0E8] text-[#3A322A] antialiased">
         <GuestProvider>
           {children}
-          <FloatingMusicPlayer />
         </GuestProvider>
       </body>
     </html>

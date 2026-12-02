@@ -1,12 +1,12 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { SlideEffectType, SlideItem, SlideshowConfig } from '@/types/wedding';
 import { soundEngine } from '@/lib/sound';
-import { useGuest } from '@/context/GuestContext';
+import { parseMusicSource } from '@/lib/music';
 import { SmartWeddingImage } from '@/components/common/SmartWeddingImage';
-import { Wand2, Music, VolumeX } from 'lucide-react';
+import { Wand2, Music, VolumeX, AlertCircle } from 'lucide-react';
 
 interface WeddingSlideshowPlayerProps {
   config: SlideshowConfig;
@@ -17,6 +17,9 @@ interface WeddingSlideshowPlayerProps {
    */
   editable?: boolean;
   onEffectChange?: (effect: SlideEffectType) => void;
+  /** Optional controlled music state (used by /admin "Nghe thử nhạc Slide" button) */
+  externalMusicPlaying?: boolean;
+  onMusicPlayingChange?: (playing: boolean) => void;
 }
 
 const CONCRETE_EFFECTS: Exclude<SlideEffectType, 'auto-mix'>[] = [
@@ -58,9 +61,10 @@ export function WeddingSlideshowPlayer({
   compact = false,
   editable = false,
   onEffectChange,
+  externalMusicPlaying,
+  onMusicPlayingChange,
 }: WeddingSlideshowPlayerProps) {
   const prefersReducedMotion = useReducedMotion() ?? false;
-  const { isPlayingMusic, toggleMusic } = useGuest();
   const slides: SlideItem[] = config.slides || [];
 
   const [currentIndex, setCurrentIndex] = useState<number>(0);
@@ -69,16 +73,100 @@ export function WeddingSlideshowPlayer({
     config.effect || 'auto-mix'
   );
 
+  // Scoped Slide-only Music Playback State (supports YouTube, SoundCloud, Google Drive, MP3, and built-in melodies)
+  const [internalMusicPlaying, setInternalMusicPlaying] = useState<boolean>(false);
+  const [musicError, setMusicError] = useState<string | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  const isMusicPlaying =
+    typeof externalMusicPlaying === 'boolean' ? externalMusicPlaying : internalMusicPlaying;
+
+  const setMusicPlaying = useCallback(
+    (next: boolean) => {
+      setInternalMusicPlaying(next);
+      onMusicPlayingChange?.(next);
+    },
+    [onMusicPlayingChange]
+  );
+
+  const parsedMusic = React.useMemo(
+    () => parseMusicSource(config.musicTrack),
+    [config.musicTrack]
+  );
+  const volume = config.musicVolume ?? 0.8;
+
   useEffect(() => {
     setActiveEffect(config.effect || 'auto-mix');
   }, [config.effect]);
 
-  // Keep soundEngine track synced with slideshow config
+  // Synchronize actual audio playback whenever `isMusicPlaying` or `parsedMusic` changes
   useEffect(() => {
-    if (config.musicTrack) {
-      soundEngine.setTrack(config.musicTrack, config.musicVolume);
+    setMusicError(null);
+
+    if (!isMusicPlaying) {
+      soundEngine.stopBackgroundMusic();
+      if (audioRef.current) {
+        audioRef.current.pause();
+      }
+      return;
     }
-  }, [config.musicTrack, config.musicVolume]);
+
+    if (parsedMusic.kind === 'youtube' || parsedMusic.kind === 'soundcloud') {
+      // Played via the embedded <iframe> rendered below when isMusicPlaying === true
+      soundEngine.stopBackgroundMusic();
+      if (audioRef.current) {
+        audioRef.current.pause();
+      }
+      return;
+    }
+
+    if (parsedMusic.kind === 'builtin') {
+      if (audioRef.current) {
+        audioRef.current.pause();
+      }
+      void soundEngine.startBackgroundMusic(parsedMusic.playableUrl, volume);
+      return;
+    }
+
+    if (parsedMusic.kind === 'google-drive' || parsedMusic.kind === 'direct-audio') {
+      soundEngine.stopBackgroundMusic();
+      const audio = audioRef.current;
+      if (audio) {
+        audio.src = parsedMusic.playableUrl;
+        audio.volume = volume;
+        audio.loop = true;
+        audio.play().catch(() => {
+          setMusicError('Không thể phát link nhạc này. Kiểm tra lại quyền chia sẻ hoặc định dạng file.');
+          setMusicPlaying(false);
+        });
+      }
+      return;
+    }
+
+    if (parsedMusic.kind === 'unsupported') {
+      setMusicError(parsedMusic.warning || 'Link nhạc không được hỗ trợ.');
+      setMusicPlaying(false);
+    }
+  }, [isMusicPlaying, parsedMusic, volume, setMusicPlaying]);
+
+  // Stop Slide music automatically when leaving the page / unmounting the Slide
+  useEffect(() => {
+    return () => {
+      soundEngine.stopBackgroundMusic();
+      if (audioRef.current) {
+        audioRef.current.pause();
+      }
+    };
+  }, []);
+
+  const handleToggleSlideMusic = () => {
+    if (isMusicPlaying) {
+      setMusicPlaying(false);
+    } else {
+      setMusicError(null);
+      setMusicPlaying(true);
+    }
+  };
 
   useEffect(() => {
     if (currentIndex >= slides.length && slides.length > 0) {
@@ -267,6 +355,35 @@ export function WeddingSlideshowPlayer({
 
   return (
     <div className="relative overflow-hidden rounded-3xl border-2 border-[#D4AF6A]/75 bg-[#14100E] text-white shadow-[0_28px_80px_rgba(25,21,18,0.45)] select-none">
+      {/* Dedicated HTML5 Audio element for MP3 / M4A / Google Drive / Dropbox links */}
+      <audio
+        ref={audioRef}
+        preload="none"
+        loop
+        onError={() => {
+          if (isMusicPlaying) {
+            setMusicError(
+              'Không tải được file nhạc. Nếu là Google Drive, hãy bật quyền "Bất kỳ ai có đường liên kết".'
+            );
+            setMusicPlaying(false);
+          }
+        }}
+        className="hidden"
+      />
+
+      {/* Official YouTube / SoundCloud Embedded Audio Player (non-zero size & opacity-0 so autoplay never gets blocked) */}
+      {isMusicPlaying &&
+        (parsedMusic.kind === 'youtube' || parsedMusic.kind === 'soundcloud') && (
+          <iframe
+            key={`embed-music-${parsedMusic.kind}-${parsedMusic.playableUrl}`}
+            title="Nhạc nền Slide ảnh cưới"
+            src={parsedMusic.playableUrl}
+            allow="autoplay; encrypted-media; picture-in-picture"
+            referrerPolicy="strict-origin-when-cross-origin"
+            className="pointer-events-none absolute bottom-0 right-0 h-[120px] w-[200px] opacity-0 -z-10"
+          />
+        )}
+
       {/* Hidden Preloader for Next & Previous Slides so transitions never wait on network download */}
       {slides.length > 1 && (
         <div
@@ -315,22 +432,22 @@ export function WeddingSlideshowPlayer({
         }`}
       >
         {/* FLOATING MUSIC ON/OFF BUTTON RIGHT ON THE SLIDE */}
-        <div className="absolute right-4 top-4 z-40">
+        <div className="absolute right-4 top-4 z-40 flex flex-col items-end gap-2">
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              toggleMusic();
+              handleToggleSlideMusic();
             }}
-            aria-label={isPlayingMusic ? 'Tắt nhạc nền Slide' : 'Bật nhạc nền Slide'}
-            aria-pressed={isPlayingMusic}
+            aria-label={isMusicPlaying ? 'Tắt nhạc Slide' : 'Bật nhạc Slide'}
+            aria-pressed={isMusicPlaying}
             className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold shadow-lg backdrop-blur-md transition-all duration-300 ${
-              isPlayingMusic
+              isMusicPlaying
                 ? 'border-[#F5D796] bg-[#191512]/80 text-[#F5D796] hover:bg-[#191512]'
                 : 'border-white/30 bg-black/55 text-white/90 hover:border-[#F5D796] hover:text-[#F5D796]'
             }`}
           >
-            {isPlayingMusic ? (
+            {isMusicPlaying ? (
               <>
                 <span className="flex items-end gap-[2.5px] h-3.5" aria-hidden="true">
                   <motion.span
@@ -359,6 +476,13 @@ export function WeddingSlideshowPlayer({
               </>
             )}
           </button>
+
+          {musicError && (
+            <div className="max-w-[260px] rounded-xl border border-[#E8B4B8]/60 bg-[#191512]/90 px-3 py-2 text-[11px] text-[#F5D796] shadow-lg backdrop-blur-md flex items-start gap-1.5">
+              <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[#E8B4B8] mt-0.5" />
+              <span>{musicError}</span>
+            </div>
+          )}
         </div>
 
         {/* LAYER 1: CONTINUOUSLY MOVING BLURRED BACKGROUND PHOTO (Counter-parallax) */}

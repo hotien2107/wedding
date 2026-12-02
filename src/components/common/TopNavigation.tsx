@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useGuest } from '@/context/GuestContext';
 import { COUPLE_INFO } from '@/data/weddingData';
-import { Heart, Image as ImageIcon, MessageSquareHeart, CalendarHeart, Sparkles, MailOpen } from 'lucide-react';
+import { Heart, Image as ImageIcon, CalendarHeart, Sparkles, MailOpen } from 'lucide-react';
 
 export function TopNavigation() {
   const pathname = usePathname();
@@ -19,7 +19,6 @@ export function TopNavigation() {
     { href: homeHref, label: 'Thiệp chính', icon: Heart, match: (p: string) => p === '/' || p.startsWith('/thiep') },
     { href: '/su-kien/nha-gai', label: 'Chi tiết 3 lễ', icon: CalendarHeart, match: (p: string) => p.startsWith('/su-kien') },
     { href: '/album', label: 'Album cưới', icon: ImageIcon, match: (p: string) => p.startsWith('/album') },
-    { href: '/rsvp', label: 'RSVP & Lời chúc', icon: MessageSquareHeart, match: (p: string) => p.startsWith('/rsvp') },
   ];
 
   return (

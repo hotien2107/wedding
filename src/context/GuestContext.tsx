@@ -30,8 +30,6 @@ interface GuestContextValue {
   resolveGuestBySlug: (slugToken: string) => Guest | null;
   envelopeOpened: boolean;
   setEnvelopeOpened: (opened: boolean) => void;
-  isPlayingMusic: boolean;
-  toggleMusic: () => void;
   isSoundMuted: boolean;
   setSoundMuted: (muted: boolean) => void;
   isEventInvited: (eventId: EventId) => boolean;
@@ -104,7 +102,6 @@ const DEFAULT_BLUR =
 export function GuestProvider({ children }: { children: React.ReactNode }) {
   const [guest, setGuestState] = useState<Guest | null>(null);
   const [envelopeOpened, setEnvelopeOpenedState] = useState<boolean>(false);
-  const [isPlayingMusic, setIsPlayingMusic] = useState<boolean>(false);
   const [isSoundMuted, setIsSoundMuted] = useState<boolean>(false);
 
   const [gatePhotos, setGatePhotos] = useState<GatePhotosMap>(INITIAL_GATE_PHOTOS);
@@ -142,11 +139,6 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
       // ignore storage errors
     }
 
-    // Subscribe to soundEngine state changes so FloatingMusicPlayer & Slideshow stay 100% in sync
-    const unsubscribeSound = soundEngine.subscribe((playing) => {
-      setIsPlayingMusic(playing);
-    });
-
     // Fetch live `data/photosConfig.json` and `public/photos/` file list from the React/Next.js server
     fetch('/api/photos', { cache: 'no-store' })
       .then((res) => res.json())
@@ -160,12 +152,6 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
           }
           if (data.config.slideshow) {
             setSlideshow(data.config.slideshow);
-            if (data.config.slideshow.musicTrack) {
-              soundEngine.setTrack(
-                data.config.slideshow.musicTrack,
-                data.config.slideshow.musicVolume
-              );
-            }
           }
           if (data.config.updatedAt) {
             setServerSavedAt(data.config.updatedAt);
@@ -178,10 +164,6 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
       .catch(() => {
         // Fallback to bundled defaults if offline
       });
-
-    return () => {
-      unsubscribeSound();
-    };
   }, []);
 
   const persistStore = useCallback(
@@ -313,9 +295,6 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
   // Update slideshow configuration and persist to Next.js server JSON
   const updateSlideshow = (nextSlideshow: SlideshowConfig) => {
     setSlideshow(nextSlideshow);
-    if (nextSlideshow.musicTrack) {
-      soundEngine.setTrack(nextSlideshow.musicTrack, nextSlideshow.musicVolume);
-    }
     persistStore({ slideshow: nextSlideshow });
     void savePhotosConfigToServer(gatePhotos, photos, nextSlideshow);
   };
@@ -463,26 +442,9 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const toggleMusic = () => {
-    if (soundEngine.getIsPlaying()) {
-      soundEngine.stopBackgroundMusic();
-      setIsPlayingMusic(false);
-    } else {
-      setIsSoundMuted(false);
-      soundEngine.setMuted(false);
-      void soundEngine.startBackgroundMusic(
-        slideshow.musicTrack || 'builtin:canon-in-d',
-        slideshow.musicVolume
-      );
-    }
-  };
-
   const setSoundMuted = (muted: boolean) => {
     setIsSoundMuted(muted);
     soundEngine.setMuted(muted);
-    if (muted && isPlayingMusic) {
-      setIsPlayingMusic(false);
-    }
   };
 
   const isEventInvited = (eventId: EventId): boolean => {
@@ -660,8 +622,6 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
         resolveGuestBySlug,
         envelopeOpened,
         setEnvelopeOpened,
-        isPlayingMusic,
-        toggleMusic,
         isSoundMuted,
         setSoundMuted,
         isEventInvited,
